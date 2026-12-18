@@ -27,9 +27,38 @@ PENNY_DEVICE void pennyChannelPart(int64_t count, int nChannels, int channelId, 
 // Ring all-reduce (sum)
 // The sum of each chunk accumulates around the ring one time and is then copied around the ring
 template <typename T>
-PENNY_DEVICE void pennyRingAllReduce(PennyPrims<T>* prims, int index, int nRanks, int64_t offset,
-                                     int64_t count) {
+PENNY_DEVICE void pennyRingAllReduce(PennyPrims<T>* prims, int index, int nRanks, int64_t offset, int64_t count) {
+
     // Your code here (1C).
+    const int64_t capacity = (int64_t)prims->slotElems() * nRanks;
+    while (count > 0) {
+        const int64_t roundCount = pennyMin(count, capacity);
+        int chunk = index;
+        for (int step = 0; step <= 2 * (nRanks - 1); ++step) {
+            int64_t start, size;
+            pennyChannelPart(roundCount, nRanks, chunk, &start, &size);
+            start += offset;
+
+            // reduce-scatter, then forward  completed sum to start all-gather
+            if (step == 0) {
+                prims->send(start, size);
+            } else if (step < nRanks - 1) {
+                prims->recvReduceSend(start, size);
+            } else if (step == nRanks - 1) {
+                prims->recvReduceCopySend(start, start, size);
+            } else if (step < 2 * (nRanks - 1)) {
+                prims->recvCopySend(start, size);
+            } else {
+                prims->recv(start, size);
+            }
+            if (*prims->aborted) return;
+
+            // previous ring position sent this chunk's predecessor
+            chunk = (chunk == 0) ? nRanks - 1 : chunk - 1;
+        }
+        offset += roundCount;
+        count -= roundCount;
+    }
 }
 
 template <typename T>

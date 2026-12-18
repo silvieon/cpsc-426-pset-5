@@ -115,38 +115,89 @@ struct PennyPrims {
 
     // Waits until the peers are ready for this step: data to receive, space to send
     PENNY_DEVICE void waitPeer(bool useRecv, bool useSend) {
+
         // Your code here (1A).
+
+        // finish block's prev reads of shared abort state
+        pennyBarrier();
+        if (tid == 0 && !*aborted) {
+            while ((useRecv && *recvConn->tail <= recvStep) ||
+                   (useSend && sendStep >= *sendConn->head + nSlots)) {
+                if (*abortFlag) {
+                    *aborted = 1;
+                    break;
+                }
+                pennyPause();
+            }
+            // order counter reads before the block accesses the slots
+            pennyFence();
+        }
+        pennyBarrier();
     }
 
     // Publishes this step to the peers. Call it when all threads have completed the step
     PENNY_DEVICE void postPeer(bool useRecv, bool useSend, int64_t count) {
         // Your code here (1A).
+
+        if (*aborted) return;
+        if (tid == 0 && useSend && sendConn->sizes != nullptr) {
+            sendConn->sizes[sendStep % nSlots] = (uint32_t)(count * sizeof(T));
+        }
+
+        // all slot reads and writes have to finish before either counter advances
+        pennyFence();
+        pennyBarrier();
+        if (useRecv) {
+            ++recvStep;
+            if (tid == 0) *recvConn->head = recvStep;
+        }
+        if (useSend) {
+            ++sendStep;
+            if (tid == 0) *sendConn->tail = sendStep;
+        }
     }
 
     // One step. A step with count 0 does the flow control only: all ranks must do the
     // same number of steps
-    PENNY_DEVICE void genericOp(bool useRecv, bool useSend, bool useInput, bool useOutput,
-                                int64_t inOffset, int64_t outOffset, int64_t count) {
+    PENNY_DEVICE void genericOp(bool useRecv, bool useSend, bool useInput, bool useOutput, int64_t inOffset, int64_t outOffset, int64_t count) {
+        
         // Your code here (1B).
+
+        waitPeer(useRecv, useSend);
+        if (*aborted) return;
+
+        for (int64_t i = tid; i < count; i += nThreads) {
+            T value = useRecv ? recvSlot()[i] : input[inOffset + i];
+            if (useRecv && useInput) value += input[inOffset + i];
+            if (useOutput) output[outOffset + i] = value;
+            if (useSend) sendSlot()[i] = value;
+        }
+
+        postPeer(useRecv, useSend, count);
     }
 
     PENNY_DEVICE void send(int64_t inOffset, int64_t count) {
         // Your code here (1B).
+        genericOp(false, true, true, false, inOffset, 0, count);
     }
 
     PENNY_DEVICE void recv(int64_t outOffset, int64_t count) {
-        // Your code here (1B).
+        // Your code here (1B).s
+        genericOp(true, false, false, true, 0, outOffset, count);
     }
 
     PENNY_DEVICE void recvReduceSend(int64_t inOffset, int64_t count) {
         // Your code here (1B).
+        genericOp(true, true, true, false, inOffset, 0, count);
     }
 
     PENNY_DEVICE void recvReduceCopySend(int64_t inOffset, int64_t outOffset, int64_t count) {
         // Your code here (1B).
+        genericOp(true, true, true, true, inOffset, outOffset, count);
     }
 
     PENNY_DEVICE void recvCopySend(int64_t outOffset, int64_t count) {
         // Your code here (1B).
+        genericOp(true, true, false, true, 0, outOffset, count);
     }
 };
