@@ -71,7 +71,11 @@ struct SimWorld {
     }
 
     // mixedRings: channel c starts at rank c, and the odd channels go in the opposite direction.
-    SimWorld(int ranks, int chans, int slots, int bytes, bool mixedRings = false)
+    // [2026-12-19] Part 2 (tree), step 5 -- CHANGED: added treeArity. Each channel also gets
+    //   a tree: a heap of that arity over the channel's ring order (on one node,
+    //   pennyTreeLinks makes the arity-2 heap). Arity 4 uses PENNY_TREE_MAX_CHILDREN children.
+    SimWorld(int ranks, int chans, int slots, int bytes, bool mixedRings = false,
+             int treeArity = 2)
         : nRanks(ranks), nChannels(chans), nSlots(slots), slotBytes(bytes) {
         order.resize(nChannels);
         for (int c = 0; c < nChannels; ++c) {
@@ -101,16 +105,33 @@ struct SimWorld {
                 channels[r][c].ring.prev = prev;
                 channels[r][c].ring.next = next;
                 channels[r][c].ring.index = p;
-                PennyDevConn conn = {};
-                conn.sizes = alloc<uint32_t>(nSlots);
-                conn.slots = alloc<char>((size_t)nSlots * slotBytes);
-                conn.head = alloc<uint64_t>(1);
-                conn.tail = alloc<uint64_t>(1);
-                conn.step = 0;
-                peer(r, c, next)->send = conn;
-                peer(next, c, r)->recv = conn;
+                connect(r, c, next);  // [2026-12-19] CHANGED: moved into connect()
             }
         }
+
+        // ====================================================================
+        // [2026-12-19] Part 2 (tree), step 5 -- ADDED: the tree of each channel
+        //   Position p in the ring order has parent (p - 1) / arity and children
+        //   arity * p + 1 ... arity * p + arity. A send and a recv connection on
+        //   each edge, shared with the ring where the ring already has one (as
+        //   pennyChannelConnect does).
+        // ====================================================================
+        for (int c = 0; c < nChannels; ++c) {
+            for (int p = 0; p < nRanks; ++p) {
+                PennyDevTree* tree = &channels[order[c][p]][c].tree;
+                tree->parent = (p == 0) ? -1 : order[c][(p - 1) / treeArity];
+                tree->nChildren = 0;
+                for (int k = 1; k <= treeArity; ++k) {
+                    int child = treeArity * p + k;
+                    if (child < nRanks) tree->children[tree->nChildren++] = order[c][child];
+                }
+                for (int k = 0; k < tree->nChildren; ++k) {
+                    connect(order[c][p], c, tree->children[k]);
+                    connect(tree->children[k], c, order[c][p]);
+                }
+            }
+        }
+        // ======================== end [2026-12-19] ==========================
 
         for (int r = 0; r < nRanks; ++r) {
             PennyDevComm* comm = &comms[r];
@@ -127,6 +148,23 @@ struct SimWorld {
     ~SimWorld() {
         for (void* p : blocks) free(p);
     }
+
+    // ========================================================================
+    // [2026-12-19] Part 2 (tree), step 5 -- ADDED: connect()
+    //   Makes the connection from `from` to `to` on `channel`, once.
+    // ========================================================================
+    void connect(int from, int channel, int to) {
+        if (peer(from, channel, to)->send.slots != nullptr) return;
+        PennyDevConn conn = {};
+        conn.sizes = alloc<uint32_t>(nSlots);
+        conn.slots = alloc<char>((size_t)nSlots * slotBytes);
+        conn.head = alloc<uint64_t>(1);
+        conn.tail = alloc<uint64_t>(1);
+        conn.step = 0;
+        peer(from, channel, to)->send = conn;
+        peer(to, channel, from)->recv = conn;
+    }
+    // ======================== end [2026-12-19] ==============================
 
     PennyDevPeer* peer(int rank, int channel, int other) {
         PennyDevPeer** slot = &channels[rank][channel].peers[other];
@@ -167,16 +205,19 @@ struct SimWorld {
 
     // After a complete operation, each connection is empty and its two ends
     // are at the same step.
+    // [2026-12-19] Part 2 (tree), step 5 -- CHANGED: checks every connection, ring and tree
     void checkConnectionsEmpty() {
         for (int c = 0; c < nChannels; ++c) {
-            for (int p = 0; p < nRanks; ++p) {
-                int r = order[c][p];
-                int next = order[c][(p + 1) % nRanks];
-                PennyDevConn* send = &peer(r, c, next)->send;
-                PennyDevConn* recv = &peer(next, c, r)->recv;
-                EXPECT(*send->head == *send->tail);
-                EXPECT(send->step == *send->tail);
-                EXPECT(recv->step == *recv->head);
+            for (int r = 0; r < nRanks; ++r) {
+                for (int other = 0; other < nRanks; ++other) {
+                    PennyDevPeer* from = channels[r][c].peers[other];
+                    if (from == nullptr || from->send.slots == nullptr) continue;
+                    PennyDevConn* send = &from->send;
+                    PennyDevConn* recv = &peer(other, c, r)->recv;
+                    EXPECT(*send->head == *send->tail);
+                    EXPECT(send->step == *send->tail);
+                    EXPECT(recv->step == *recv->head);
+                }
             }
         }
     }
@@ -193,8 +234,10 @@ static T inputValue(int rank, size_t i) {
     return (T)((rank + 1) * 3 + (int)(i % 1000));
 }
 
+// [2026-12-19] Part 2 (tree), step 5 -- CHANGED: added `algorithm` (default: the ring)
 template <typename T>
-static void testAllReduce(SimWorld* world, size_t count, bool inPlace) {
+static void testAllReduce(SimWorld* world, size_t count, bool inPlace,
+                          int algorithm = pennyAlgoRing) {
     int n = world->nRanks;
     std::vector<std::vector<T>> in(n), out(n);
     std::vector<PennyDevWork> works(n);
@@ -204,7 +247,7 @@ static void testAllReduce(SimWorld* world, size_t count, bool inPlace) {
         for (size_t i = 0; i < count; ++i) in[r][i] = inputValue<T>(r, i);
         in[r][count] = (T)-9;  // guard element after the data
         works[r] = {};
-        works[r].algorithm = pennyAlgoRing;
+        works[r].algorithm = algorithm;  // [2026-12-19] CHANGED: was pennyAlgoRing
         works[r].input = in[r].data();
         works[r].output = inPlace ? in[r].data() : out[r].data();
         works[r].count = count;
@@ -305,6 +348,46 @@ int main() {
         SimWorld world(4, 2, 8, 512 * 1024);
         testAllReduce<float>(&world, 3000000, true);
     }
+
+    // ========================================================================
+    // [2026-12-19] Part 2 (tree), step 5 -- ADDED: the tree all-reduce
+    //   Binary trees and arity-4 trees (the most children), rank counts that
+    //   are not powers of two, several channels, a different tree for each
+    //   channel, in place and not, other types, the real slot size, and ring
+    //   and tree calls in turn on one world (shared connections).
+    // ========================================================================
+    const int treeRankCounts[] = {2, 3, 4, 5, 8, 9};
+    for (int arity : {2, 4}) {
+        for (int n : treeRankCounts) {
+            for (int c : channelCounts) {
+                SimWorld world(n, c, 8, 64, false, arity);
+                for (size_t count : counts) {
+                    testAllReduce<int64_t>(&world, count, false, pennyAlgoTree);
+                    testAllReduce<int64_t>(&world, count, true, pennyAlgoTree);
+                }
+            }
+        }
+    }
+    for (int n : treeRankCounts) {
+        SimWorld world(n, 3, 8, 64, true);
+        for (size_t count : counts) {
+            testAllReduce<int64_t>(&world, count, false, pennyAlgoTree);
+            testAllReduce<int64_t>(&world, count, true, pennyAlgoRing);
+            testAllReduce<int64_t>(&world, count, true, pennyAlgoTree);
+            testAllReduce<int64_t>(&world, count, false, pennyAlgoRing);
+        }
+    }
+    {
+        SimWorld world(5, 2, 8, 96, false, 4);
+        testAllReduce<float>(&world, 777, false, pennyAlgoTree);
+        testAllReduce<double>(&world, 777, true, pennyAlgoTree);
+        testAllReduce<int32_t>(&world, 777, false, pennyAlgoTree);
+    }
+    {
+        SimWorld world(4, 2, 8, 512 * 1024);
+        testAllReduce<float>(&world, 3000000, true, pennyAlgoTree);
+    }
+    // ======================== end [2026-12-19] ==============================
 
     testSlotSizes();
     testAbort();

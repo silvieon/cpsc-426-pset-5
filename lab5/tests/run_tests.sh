@@ -122,6 +122,15 @@ if build test_ring "$ROOT/tests/test_ring.cc" "$ROOT/src/graph/ring.cc"; then
     run test_ring "$OUT/test_ring"
 fi
 
+# ============================================================================
+# [2026-12-19] Part 2 (tree), step 1 -- ADDED: build and run test_tree
+# ============================================================================
+# The tree calculation. It needs no GPU and no MPI launch.
+if build test_tree "$ROOT/tests/test_tree.cc" "$ROOT/src/graph/tree.cc" "$ROOT/src/graph/ring.cc"; then
+    run test_tree "$OUT/test_tree"
+fi
+# ======================== end [2026-12-19] ==================================
+
 # The device code on CPU threads. It needs no GPU and no MPI.
 if build test_device_sim -I"$ROOT/src/device" "$ROOT/tests/test_device_sim.cc"; then
     run test_device_sim "$OUT/test_device_sim"
