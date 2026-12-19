@@ -21,7 +21,8 @@ static PennyResult checkComm(const PennyComm* comm) {
 }
 
 PennyResult pennyCommSetAlgorithm(PennyComm* comm, PennyAlgorithm algorithm) {
-    if (comm == nullptr || algorithm != pennyAlgoRing) {
+    // [2026-12-19] Part 2 (tree), step 3 -- CHANGED: also accept pennyAlgoTree
+    if (comm == nullptr || (algorithm != pennyAlgoRing && algorithm != pennyAlgoTree)) {
         return pennyInvalidArgument;
     }
     comm->algorithm = algorithm;

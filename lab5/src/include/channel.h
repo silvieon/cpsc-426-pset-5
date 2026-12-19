@@ -15,6 +15,12 @@ struct PennyRing {
 struct PennyChannel {
     int id;  // index in communicator
     PennyRing ring;
+    // ========================================================================
+    // [2026-12-19] Part 2 (tree), step 3 -- ADDED: this rank's links in the
+    //   channel's tree (ranks), set by pennyChannelInit from pennyTreeLinks
+    // ========================================================================
+    PennyDevTree tree;
+    // ======================== end [2026-12-19] ==============================
 
     // Each array has one entry for each rank.
     // A null entry: no connection to that rank.

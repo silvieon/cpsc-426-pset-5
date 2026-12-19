@@ -2,6 +2,7 @@
 #include "pennyMem.h"
 #include "peer.h"
 #include "ring.h"
+#include "tree.h"  // [2026-12-19] Part 2 (tree), step 3 -- ADDED
 #include "transport.h"
 
 #include <vector>
@@ -29,6 +30,13 @@ PennyResult pennyChannelInit(PennyComm* comm, int channelId) {
     PennyChannel* channel = &comm->channels[channelId];
     channel->id = channelId;
     PENNY_CHECK(setupRing(comm, channel));
+    // ========================================================================
+    // [2026-12-19] Part 2 (tree), step 3 -- ADDED: compute this rank's tree
+    //   links for the channel. Every rank derives the same tree.
+    // ========================================================================
+    PENNY_CHECK(pennyTreeLinks(comm->cluster.peers, channelId,
+                               comm->cluster.self.identity.rank, &channel->tree));
+    // ======================== end [2026-12-19] ==============================
     PENNY_CHECK(pennyCalloc<PennyChannelPeer*>(&channel->peers, comm->cluster.rankCount));
     PENNY_CHECK(pennyCudaCalloc<PennyDevPeer*>(&channel->devPeers, comm->cluster.rankCount));
     PENNY_CHECK(
@@ -40,13 +48,51 @@ PennyResult pennyChannelConnect(PennyComm* comm, int channelId) {
     PennyChannel* channel = &comm->channels[channelId];
     const PennyPeerInfo* self = &comm->cluster.self.identity;
 
-    // Receive from previous rank, send to next rank
-    const int count = 2;
-    int peerRanks[count] = {channel->ring.prev->rank, channel->ring.next->rank};
-    bool isSend[count] = {false, true};
-    PennyConn* conns[count] = {};
-    PennyConnectExchange ours[count] = {};
-    PennyConnectExchange theirs[count] = {};
+    // ========================================================================
+    // [2026-12-19] Part 2 (tree), step 3 -- CHANGED: connect the ring and the
+    //   tree of the channel.
+    //   Was: exactly 2 connections (recv from ring prev, send to ring next).
+    //   Now: the union of the ring's 2 connections and a send + recv
+    //   connection to the tree parent and to each tree child, with each
+    //   (peer, direction) only once. Both algorithms are connected because
+    //   pennyCommSetAlgorithm can switch after the communicator is made.
+    //   The deduplication is required: the exchange tag only encodes
+    //   (channel, send end), and the net transport tags its data with the
+    //   channel, so a peer can have at most one connection in each direction
+    //   on a channel. The ring and the tree share such a connection; its
+    //   step counters stay in agreement because both ends always advance
+    //   them together. The lists are symmetric (A sends to B exactly when B
+    //   receives from A), so both ends make the same connections.
+    //   The loops below only changed from fixed arrays to these vectors.
+    // ========================================================================
+    std::vector<int> peerRanks;
+    std::vector<char> isSend;
+    auto addConn = [&](int peerRank, bool send) {
+        for (size_t i = 0; i < peerRanks.size(); ++i) {
+            if (peerRanks[i] == peerRank && (isSend[i] != 0) == send) return;
+        }
+        peerRanks.push_back(peerRank);
+        isSend.push_back(send ? 1 : 0);
+    };
+    // Ring: receive from previous rank, send to next rank
+    addConn(channel->ring.prev->rank, false);
+    addConn(channel->ring.next->rank, true);
+    // Tree: both directions to the parent and to each child
+    const PennyDevTree* tree = &channel->tree;
+    if (tree->parent >= 0) {
+        addConn(tree->parent, true);
+        addConn(tree->parent, false);
+    }
+    for (int k = 0; k < tree->nChildren; ++k) {
+        addConn(tree->children[k], true);
+        addConn(tree->children[k], false);
+    }
+
+    const int count = (int)peerRanks.size();
+    std::vector<PennyConn*> conns(count, nullptr);
+    std::vector<PennyConnectExchange> ours(count);
+    std::vector<PennyConnectExchange> theirs(count);
+    // ======================== end [2026-12-19] ==============================
 
     // Setup
     for (int i = 0; i < count; ++i) {
@@ -77,7 +123,8 @@ PennyResult pennyChannelConnect(PennyComm* comm, int channelId) {
     }
 
     // Exchange
-    PENNY_CHECK(pennyExchangeConnect(comm, count, peerRanks, ours, theirs));
+    PENNY_CHECK(pennyExchangeConnect(comm, count, peerRanks.data(), ours.data(),
+                                     theirs.data()));  // [2026-12-19] CHANGED: vectors
 
     // Connect, then copy each connection record to the GPU
     for (int i = 0; i < count; ++i) {

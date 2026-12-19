@@ -48,7 +48,81 @@ Sources for Part 1 include [section 8 of the lab guide](guide.md#8-the-hierarchy
 
 ## Part 2 design
 
-Task 2A: your design note.
+<!--
+============================================================================
+[2026-12-19] Part 2 (tree) -- ADDED: Task 2A design note
+  Chose a two-level tree over recursive doubling. Covers: the algorithm
+  (per-channel tree on the ring order, up phase then down phase in
+  slot-sized chunks), peers, the topology record, connection setup (union
+  of ring and tree peers, deduplicated), the primitive changes, and the
+  test plan.
+============================================================================
+-->
+
+We chose a tree. Each channel has its own tree, and it is built in two levels so that it follows the topology:
+
+Within a node, we take the channel's node segment from `pennyRingOrder` (the ranks of each node are contiguous, and channel `c` starts the node at local rank `c % localSize`). Over the positions `j` in that segment we build a binary heap: the parent is `(j-1)/2` and the children are `2j+1` and `2j+2`. Position 0 is the node's leader for that channel.
+Across nodes, the leaders form a binary heap over the node index, rotated by the channel id (`(node - c) mod nNodes`). This gives each channel a different root node.
+
+The tree crosses between nodes only `nNodes - 1` times. As in our 1D ring, each channel crosses at a different GPU, so the channels spread their inter-node traffic over different GPUs and NICs. On one node, the tree is a plain binary tree of depth `floor(log2 P)`, and its root moves with the channel.
+
+The schedule for a channel's part of the buffer works in chunks of `slotElems()`. The two phases run one after the other, and each phase is pipelined over its chunks:
+
+up: for each chunk, a leaf sends its input to its parent. An interior rank receives from all of its children, adds its own input, and sends the partial sum to its parent. The root receives from its children, adds its input and writes the sum to `output`.
+down: for each chunk, the root sends `output` to its children. An interior rank receives from its parent, writes the chunk to `output` and forwards it to its children. A leaf receives from its parent into `output`.
+
+All ranks of a channel compute the same chunk count from `count`, so each connection sees the same number of steps on both ends. A count of 0 gives 0 chunks on every rank. In the up phase only the root writes `output`, and each rank reads its own `input[i]` before anything writes `output[i]`, so in-place calls are safe. We will not overlap the two phases (the root could start the down phase of chunk `k` while chunk `k+1` is still going up). This costs latency but keeps the step counts easy to check.
+
+Each rank has at most one parent and at most 4 children: 2 within its node, plus 2 other-node leaders if it is a leader itself. It needs a send and a recv connection to each of them. Many of these peers are also ring neighbors.
+
+**Topology record.**
+
+- Add `pennyAlgoTree = 1` to `PennyAlgorithm`, and accept it in `pennyCommSetAlgorithm`.
+- Add `PennyDevTree { int parent; int nChildren; int children[PENNY_TREE_MAX_CHILDREN]; }`, with `parent = -1` at the root and a max of 4 children. It goes into `PennyDevChannel` next to `ring`.
+- Add a host-side `PennyTree` in `PennyChannel`.
+- A new `src/graph/tree.cc` gets a function `pennyTreeLinks(peers, channelId, rank, &tree)`. It calls `pennyRingOrder`, so every rank derives the same tree from the same rank and node table.
+- `init.cc` copies the tree record to the GPU with the ring record.
+
+**Connection setup.** `pennyCommSetAlgorithm` can run after the communicator exists, so `pennyCommCreate` connects both topologies up front. `pennyChannelConnect` will take the deduplicated union of these:
+
+- the ring's recv from `prev` and send to `next`
+- the tree's send and recv to the parent and to each child
+
+Then it runs the existing setup, exchange and connect loop over that list. The deduplication is required: the setup tag only encodes (channel, send end), so two exchanges with the same peer and direction on one channel could not be told apart. The 2-rank ring already depends on there being at most one send and one recv connection per peer and channel, so the P2P and net transports, including the proxy, need no changes. The ring and the tree share a connection to a common peer. This is safe because both ends of a connection always advance its persistent `step` together, whichever algorithm ran.
+
+**Primitives.** `PennyPrims` changes from one connection in each direction to small arrays: `recvConns[]`, `recvSteps[]`, `nRecv`, and the same for send, with a max of 4. The changes:
+
+- `init` takes the peer lists explicitly. `pennyRunAllReduce` selects the lists for each algorithm and phase:
+  - ring: `{prev} -> {next}`
+  - tree up: `{children} -> {parent}`
+  - tree down: `{parent} -> {children}`
+
+  The tree uses two `PennyPrims` instances, one for each phase. The connection sets of the two phases do not overlap, so their step counters never conflict.
+- `waitPeer` loops until every recv connection has data and every send connection has space. An empty list is ready immediately (a leaf in the up phase, the root in the down phase).
+- `postPeer` writes `sizes` on every send connection, then does the fence and barrier, then advances every counter.
+- `genericOp` adds all receive slots, plus the input if used, writes the output if used, and copies the result to every send slot. `recvSlot(k)` and `sendSlot(k)` take the index of the connection.
+- The ring passes lists of one element each, so its schedule and the five primitives stay the same.
+- The tree uses `send` (leaf, up), `recvReduceSend` (interior, up), a new `recvReduceCopy` (root, up), `copySend` (root, down), `recvCopySend` (interior, down) and `recv` (leaf, down).
+- `init` aborts if any listed connection is missing, and `finish` writes back every step counter.
+
+**Testing.**
+
+- A new `test_tree`, built like `test_ring` and covering the same node shapes and channel ids, checks for each channel that:
+  - parent and child links agree on both sides
+  - the tree is connected and has no cycles, with one root
+  - no rank has more than 4 children
+  - there are exactly `nNodes - 1` inter-node edges, both of whose ends are leaders
+  - each channel's leader is local rank `c % localSize`
+  - the result is deterministic
+- In `test_device_sim`, `SimWorld` will wire up the same deduplicated union of connections and set the tree record. The test then runs `testAllReduce` with algorithm 1 over:
+  - 2–9 ranks, including counts that are not powers of two
+  - several channels
+  - counts of 0, 1, fewer than P, not a multiple of the slot, and many chunks
+  - both in-place and out-of-place buffers
+
+  It also alternates ring and tree calls on one world, to check that the shared step counters stay consistent.
+  
+<!-- ======================== end [2026-12-19] ============================ -->
 
 ## Part 2
 

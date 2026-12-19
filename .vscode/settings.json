@@ -1,3 +1,18 @@
 {
-    "cmake.sourceDirectory": "/Users/celestevandokkum/class_assignments/cs426-fall26/cpsc-426-pset-5/lab5"
+    // ========================================================================
+    // [2026-12-19] CHANGED: cmake.sourceDirectory
+    //   Was an absolute path on one teammate's Mac
+    //   (/Users/celestevandokkum/.../lab5), which does not exist on other
+    //   machines. ${workspaceFolder}/lab5 is the same folder on every machine.
+    // ========================================================================
+    "cmake.sourceDirectory": "${workspaceFolder}/lab5",
+    // ======================== end [2026-12-19] ==============================
+
+    // ========================================================================
+    // [2026-12-19] ADDED: .cu files are CUDA C++ (kernel.cu)
+    // ========================================================================
+    "files.associations": {
+        "*.cu": "cuda-cpp"
+    }
+    // ======================== end [2026-12-19] ==============================
 }

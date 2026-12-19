@@ -51,6 +51,8 @@ static PennyResult setupDevComm(PennyComm* comm) {
         devChannels[c].ring.prev = ring->prev->rank;
         devChannels[c].ring.next = ring->next->rank;
         devChannels[c].ring.index = ring->index;
+        // [2026-12-19] Part 2 (tree), step 3 -- ADDED: copy the tree links to the GPU
+        devChannels[c].tree = comm->channels[c].tree;
     }
     PENNY_CHECK(pennyCudaCalloc<PennyDevChannel>(&comm->devChannels, comm->nChannels));
     PENNY_CHECK(pennyCudaMemcpy<PennyDevChannel>(comm->devChannels, devChannels.data(),

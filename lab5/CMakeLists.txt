@@ -62,6 +62,8 @@ set(PENNY_SOURCES
   src/transport.cc
   src/graph/clusterInfo.cc
   src/graph/ring.cc
+  # [2026-12-19] Part 2 (tree), step 1 -- ADDED: tree calculation (pennyTreeLinks)
+  src/graph/tree.cc
   src/transport/net.cc
   src/transport/p2p.cc
 )
@@ -190,6 +192,17 @@ if(PENNY_BUILD_TESTS)
   penny_add_test(test_ring
     SOURCES src/graph/ring.cc
     LIBS MPI::MPI_CXX CUDA::cudart)
+
+  # ==========================================================================
+  # [2026-12-19] Part 2 (tree), step 1 -- ADDED: test_tree target
+  #   Checks pennyTreeLinks; needs ring.cc because the tree is built on the
+  #   channel's ring order.
+  # ==========================================================================
+  # The tree calculation: no GPU and no MPI launch.
+  penny_add_test(test_tree
+    SOURCES src/graph/tree.cc src/graph/ring.cc
+    LIBS MPI::MPI_CXX CUDA::cudart)
+  # ======================== end [2026-12-19] ================================
 
   # The device code on CPU threads: no GPU, no MPI, no CUDA library.
   penny_add_test(test_device_sim LIBS Threads::Threads)
