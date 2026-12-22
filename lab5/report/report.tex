@@ -1,0 +1,432 @@
+\documentclass[11pt]{article}
+
+\usepackage[margin=1in]{geometry}
+\usepackage[T1]{fontenc}
+\usepackage{lmodern}
+\usepackage{microtype}
+\usepackage{amsmath}
+\usepackage{graphicx}
+\usepackage{booktabs}
+\usepackage{enumitem}
+\usepackage{float}
+\usepackage[hidelinks]{hyperref}
+
+\newcommand{\code}[1]{\texttt{#1}}
+\setlist{itemsep=2pt, topsep=4pt}
+
+\title{PENNY: A Ring and a Tree All-Reduce\\[4pt]
+\large CPSC 426 Lab 6 (DSML Collective Communications), Final Report}
+\author{Celeste (csv24) \and Silvia (ysw4)}
+\date{December 2026}
+
+\begin{document}
+\maketitle
+
+\begin{abstract}
+PENNY is a small collective communication library (CCL) built on the structure of NVIDIA's NCCL.
+We implemented its ring all-reduce: the flow control between GPUs, the generic data-movement operation, the ring schedule, and a per-channel ring topology that crosses between nodes as few times as possible.
+We then generalized PENNY so that it could run a second algorithm, a two-level binary tree, and added it.
+We benchmarked both against MPI and NCCL on one node (2$\times$ A6000) and on two nodes (2$\times$ 2$\times$ H100).
+We also used PENNY as the gradient all-reduce of a distributed ResNet-18 training run.
+Both algorithms are exact on every configuration we tested.
+Our ring reaches 94\% of the reported NIC rate across nodes with 16 channels.
+The tree has about 40\% lower small-message latency across nodes.
+The largest remaining gap to NCCL is the throughput of a single channel.
+\end{abstract}
+
+% ---------------------------------------------------------------------------
+\section{Introduction}
+
+Training a model on many GPUs depends on the \emph{all-reduce}: each rank contributes a buffer of gradients, and every rank must end up with their element-wise sum.
+In data-parallel training this collective runs on every step, so its bandwidth and latency directly limit how well training scales.
+Libraries such as NCCL implement it with GPU kernels that move data directly between GPUs, through shared memory inside a node and through the network across nodes.
+Host-staged libraries such as MPI instead copy the data through host memory.
+
+This lab provides PENNY, a reduced copy of NCCL's architecture: a communicator, channels, per-peer connections with a P2P (CUDA IPC) and a net (MPI proxy) transport, and a device-side layer of primitives and schedules.
+Its core pieces were left for us to write.
+Our work covered three parts:
+\begin{enumerate}
+  \item \textbf{Ring all-reduce} (Part 1): flow control, the generic operation, the ring schedule and the multi-node ring topology.
+  \item \textbf{A second topology} (Part 2): a tree all-reduce, which required generalizing structures that assumed a ring.
+  \item \textbf{Measurement and training} (Part 3): benchmarks against MPI and NCCL on one and two nodes, and DDP training of ResNet-18 through PENNY.
+\end{enumerate}
+Section~\ref{sec:background} explains the background concepts and our ring implementation.
+Section~\ref{sec:design} presents the tree's design and analysis.
+Section~\ref{sec:eval} evaluates correctness and performance.
+Section~\ref{sec:conclusion} reflects on CCL design and on the lab itself.
+
+\paragraph{Team and division of work.}
+Celeste completed the prep questions, the ring implementation (Tasks 1A--1E) and the two PyTorch communication hooks (Task 3B code).
+Silvia designed, implemented and tested the tree (Part 2), ran the single- and two-node benchmarks and training experiments, and wrote the Part 3 analysis and plots.
+
+% ---------------------------------------------------------------------------
+\section{Background and the Ring All-Reduce}
+\label{sec:background}
+
+\subsection{Moving data between GPUs}
+
+\paragraph{Addressing.}
+\emph{Unified Virtual Addressing} (UVA) gives the CPU and all GPUs of a process one virtual address space, so a pointer identifies a location on any device.
+\emph{Unified Memory} goes further: CUDA migrates data and manages access for you.
+UVA alone does not guarantee that one device \emph{can} access another's memory.
+It also does not move data or synchronize accesses.
+A GPU can read host memory without the CPU's page table because the CUDA driver pins the host pages, which fixes their physical location, and maps them into the GPU's own page tables.
+The GPU then translates the pointer itself and reaches host memory over PCIe.
+
+\paragraph{Connections, slots and counters.}
+Each connection between two ranks is a ring of buffer \emph{slots} with two monotonically increasing counters.
+The \emph{tail} lives on the receiver with the data slots: the sender writes a slot and then advances the tail.
+The \emph{head} lives on the sender: the receiver advances it when it frees a slot.
+Placing each counter where it is polled keeps the busy-wait loops local, and the receiver reads its data locally.
+Both transports present this same interface to the kernel.
+With P2P, the sender writes directly into the peer GPU's memory.
+With net, a CPU proxy thread forwards each slot over MPI to the other node.
+This is why a single all-reduce kernel works over both transports.
+
+\paragraph{Memory ordering.}
+A \emph{volatile} read forces the compiler to reload a counter on every iteration.
+Without it, a thread polling a counter that a peer GPU or proxy changes could spin forever on a stale register.
+Volatile alone does not order the counter relative to the data, so the receiver could see a new tail before the slot's contents are visible.
+PENNY provides two synchronization tools:
+\begin{itemize}
+  \item \code{pennyBarrier} makes every thread of a block wait. Without it, thread 0 could publish a step while other threads are still writing their share of the slot.
+  \item \code{pennyFence} orders one thread's memory accesses system-wide. Without it, a peer could observe the counter update before the slot data, even after every thread has issued its writes.
+\end{itemize}
+Finally, every rank must do the same number of steps on each connection, \emph{including steps that carry no data}.
+Both ends pick the slot as \code{step \% nSlots}, and the counters persist across calls.
+A skipped step therefore makes the two ends disagree on slots permanently, or leaves the receiver waiting on a tail that never moves.
+
+\paragraph{The hierarchy.}
+In NCCL and PENNY, peers sit \emph{below} channels.
+Each channel processes its own part of the buffer and may use a different ring order, so a rank's neighbors can differ by channel.
+Keeping per-channel connections means each channel has its own slots and counters, even toward the same peer.
+Freeing a slot on one channel can therefore never free a slot on another.
+For sharing memory within a node, PENNY uses legacy CUDA IPC.
+NCCL prefers CUDA Virtual Memory Management (VMM), which separates allocating physical memory, mapping it into an address space, and granting access to particular GPUs.
+That finer control lets a library expose only the communication buffer a neighbor needs, without unnecessary peer mappings as the GPU count grows.
+
+\subsection{Implementing the ring}
+
+\paragraph{Flow control (1A).}
+\code{waitPeer} has thread 0 spin until the receive connection's tail exceeds the local step (data present) and the send connection's head leaves a free slot (\code{sendStep < head + nSlots}).
+Each loop checks the abort flag so that a failure elsewhere cannot cause a hang.
+Thread 0 then issues a fence, so that slot reads happen after the counter read, and a barrier releases the block.
+\code{postPeer} writes the byte count into \code{sizes[]} for net connections, which the proxy needs.
+It then fences and barriers so that every thread's slot writes are visible, and advances the counters.
+
+\paragraph{Generic operation (1B).}
+Like NCCL's \code{genericOp}, ours is generic over its sources (receive slot and/or local input) and destinations (output buffer and/or send slot).
+Threads stride over the elements.
+The five ring primitives (\code{send}, \code{recv}, \code{recvReduceSend}, \code{recvReduceCopySend}, \code{recvCopySend}) are one-line specializations.
+A zero-count step still performs its flow control.
+
+\paragraph{Ring schedule (1C).}
+For $P$ ranks, the buffer is processed in rounds of at most $P \cdot \text{slotElems}$ elements, split into $P$ chunks.
+Each round is $2(P-1)$ steps: a \emph{reduce-scatter}, then an \emph{all-gather} (Figure~\ref{fig:ringsteps}).
+A rank at ring position $i$ starts with chunk $i$, and each step moves to the chunk its predecessor just sent.
+The reduce-scatter is a \code{send} followed by $P-2$ \code{recvReduceSend}s.
+A \code{recvReduceCopySend} then completes a chunk's sum, writes it, and starts its all-gather.
+The all-gather is $P-2$ \code{recvCopySend}s and a final \code{recv}.
+Counts that are not multiples of the chunk size, smaller than $P$, or zero all produce the same number of steps on every rank.
+
+\begin{figure}[H]
+\centering\small
+\begin{tabular}{ll}
+\toprule
+Step & Primitive \\
+\midrule
+$0$ & \code{send} \\
+$1 \ldots P-2$ & \code{recvReduceSend} \\
+$P-1$ & \code{recvReduceCopySend} \\
+$P \ldots 2P-3$ & \code{recvCopySend} \\
+$2P-2$ & \code{recv} \\
+\bottomrule
+\end{tabular}
+\caption{Primitive used at each step of one round of the ring.}
+\label{fig:ringsteps}
+\end{figure}
+
+\paragraph{Ring topology (1D).}
+\code{pennyRingOrder} groups ranks by node (in sorted node order), sorts each group, and concatenates the groups.
+Each node's ranks are therefore contiguous regardless of how \code{mpirun} numbered them, and the ring crosses between nodes the minimum number of times.
+Each node's group is rotated by \code{channelId \% localSize}, so each channel enters and leaves the node at a different GPU and spreads inter-node traffic across GPUs and NICs.
+Every rank computes the order from the same rank and node table, so all ranks agree.
+
+% ---------------------------------------------------------------------------
+\section{Design: A Tree All-Reduce}
+\label{sec:design}
+
+\subsection{Topology}
+We chose a tree, built separately for each channel in two levels that follow the topology:
+\begin{itemize}
+  \item \textbf{Within a node}, we take the channel's node segment from \code{pennyRingOrder}, which starts at local rank $c \bmod L$ for channel $c$. Over positions $j$ in that segment we build a binary heap (parent $\lfloor (j-1)/2 \rfloor$, children $2j+1$ and $2j+2$). Position 0 is the node's \emph{leader} for that channel.
+  \item \textbf{Across nodes}, the leaders form a binary heap over the node index, rotated by the channel id, $(\text{node} - c) \bmod M$, so each channel has a different root node.
+\end{itemize}
+The tree crosses between nodes only $M-1$ times.
+As in the ring, each channel crosses at a different GPU.
+A rank has at most one parent and four children: two local children, plus two leader children if it is a leader.
+
+\subsection{Schedule}
+A channel's share of the buffer is processed in chunks of one slot.
+There are two phases, each pipelined over the chunks:
+\begin{itemize}
+  \item \textbf{Up (reduce).} A leaf \code{send}s its input to its parent. An interior rank \code{recvReduceSend}s, adding its children's partial sums and its own input. The root \code{recvReduceCopy}s the total into \code{output}.
+  \item \textbf{Down (broadcast).} The root \code{copySend}s \code{output} to its children. Interior ranks \code{recvCopySend}. Leaves \code{recv}.
+\end{itemize}
+All ranks derive the same chunk count from \code{count}, so each connection sees equal step counts on both ends, and a count of 0 gives 0 chunks.
+Only the root writes \code{output} in the up phase, after reading its own input, so in-place calls are safe.
+We deliberately did not overlap the two phases.
+Overlapping would let the root start broadcasting chunk $k$ while chunk $k+1$ is still rising, but we kept the step accounting easy to verify instead.
+
+\subsection{Structural changes to PENNY}
+The ring was built into three layers, and we generalized each of them.
+\begin{enumerate}
+  \item \textbf{Topology record.} We added \code{pennyAlgoTree = 1}, a device record \code{PennyDevTree} (parent, up to 4 children) next to the ring record in each channel, and a host-side \code{PennyTree}. A new \code{src/graph/tree.cc} provides \code{pennyTreeLinks}, built on \code{pennyRingOrder} so all ranks agree.
+  \item \textbf{Connection setup.} An algorithm can be chosen after the communicator exists, so \code{pennyChannelConnect} connects both topologies up front. It uses the \emph{deduplicated union} of ring and tree peers. Deduplication is required because the setup tag encodes only (channel, send end), so two exchanges with the same peer and direction on one channel would be indistinguishable. A ring neighbor that is also a tree neighbor shares one connection. This is safe because both ends always advance its persistent step counter together, whichever algorithm ran. The transports and the proxy needed no changes.
+  \item \textbf{Primitives.} \code{PennyPrims} now holds arrays of up to four send and four receive connections. \code{waitPeer} waits on all of them (an empty list is immediately ready). \code{postPeer} publishes on all of them. \code{genericOp} sums every receive slot and copies the result to every send slot. The ring passes one-element lists, so its schedule is unchanged. The tree uses one \code{PennyPrims} per phase (children$\to$parent, then parent$\to$children). Their connection sets are disjoint, so their step counters never conflict.
+\end{enumerate}
+
+\subsection{Cost analysis}
+Let $N$ be the buffer size in bytes, $P$ the number of ranks, $L$ ranks per node and $M$ nodes.
+\begin{itemize}
+  \item \textbf{Ring.} Each rank sends $2\frac{P-1}{P}N < 2N$ bytes, and every rank sends the same amount. Each round has $2(P-1)$ steps in sequence, so latency grows linearly in $P$.
+  \item \textbf{Tree.} A leaf sends $N$, an interior rank up to $3N$, the root $2N$, and a leader with a parent and four children up to $5N$, so the load is uneven. The depth is $d = \lfloor\log_2 L\rfloor + \lfloor\log_2 M\rfloor$. With $n = \lceil N/\text{slot}\rceil$ chunks and no phase overlap, there are about $2(d + n - 1)$ steps in sequence, giving an $O(\log P)$ latency term.
+\end{itemize}
+The ring is therefore best for large buffers on topologies where each rank has a fast link to its successor, such as PCIe or NVLink in a node with few inter-node crossings.
+The tree is best for small buffers and many ranks, especially across nodes, where every sequential step costs a network latency.
+
+% ---------------------------------------------------------------------------
+\section{Evaluation}
+\label{sec:eval}
+
+\subsection{Correctness}
+\begin{itemize}
+  \item \textbf{CPU tests.} \code{test\_ring}, our new \code{test\_tree}, \code{test\_device\_sim} and \code{test\_binding} pass. \code{test\_tree} checks, for each node shape and channel:
+  \begin{itemize}
+    \item parent and child links agree;
+    \item the tree is connected and acyclic with a single root;
+    \item no rank has more than four children;
+    \item there are exactly $M-1$ inter-node edges, all between leaders;
+    \item each channel's leader is local rank $c \bmod L$;
+    \item the result is deterministic.
+  \end{itemize}
+  We extended \code{test\_device\_sim} to wire the deduplicated connections and run the tree over:
+  \begin{itemize}
+    \item 2--9 ranks, with several channels;
+    \item counts of 0, 1, fewer than $P$, not a multiple of the slot, and many chunks;
+    \item both in-place and out-of-place buffers;
+    \item ring and tree calls alternating on one world, to check the shared counters.
+  \end{itemize}
+  With these additions it performs 86{,}501 checks.
+  \item \textbf{GPU integrity, one node.} Every result was exact in 144 \code{penny\_bench} configurations: 2, 3 and 4 ranks; \code{float32}, \code{float64}, \code{int32} and \code{int64}; ring and tree; P2P and net (\code{PENNY\_P2P\_DISABLE=1}); 1, 3 and 16 channels.
+  \item \textbf{GPU integrity, two nodes.} Every result was exact in 64 configurations covering both algorithms, both transports, all four types, 1 and 3 channels, and both the default and \code{--map-by node} rank orders.
+\end{itemize}
+
+\subsection{Benchmarks}
+\label{sec:bench}
+
+Figures~\ref{fig:size} and~\ref{fig:channels} and Table~\ref{tab:bench} compare PENNY with MPI (host-staged) and NCCL.
+With \code{--nccl match}, NCCL is forced to use our ring, the Simple protocol and our channel count.
+``Tuned'' NCCL chooses its own settings.
+The table includes the two DDP gradient-bucket sizes (1\,MB and 25\,MB).
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\linewidth]{figures/busbw_vs_size.png}
+\caption{Bus bandwidth vs.\ buffer size.}
+\label{fig:size}
+\end{figure}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\linewidth]{figures/busbw_vs_channels.png}
+\caption{Bus bandwidth vs.\ channel count.}
+\label{fig:channels}
+\end{figure}
+
+\begin{table}[H]
+\centering\small
+\begin{tabular}{lrrrr}
+\toprule
+& 4\,B (\textmu s) & 1\,MB (GB/s) & 25\,MB (GB/s) & 128\,MB (GB/s) \\
+\midrule
+\multicolumn{5}{l}{\emph{One node (2$\times$ A6000)}} \\
+PENNY ring, 2 ch   & 38 & 8.7 & 7.6 & 8.0 \\
+PENNY ring, 16 ch  & 38 & 5.7 & 15.0 & 15.5 \\
+PENNY tree, 2 ch   & 48 & 4.0 & 3.9 & 3.9 \\
+PENNY tree, 16 ch  & 42 & 4.4 & 11.5 & 13.1 \\
+NCCL match, 2 ch   & 35 & 10.6 & 18.1 & 18.7 \\
+NCCL match, 16 ch  & 36 & 9.6 & 18.5 & 19.2 \\
+NCCL tuned         & 23 & 10.0 & 18.6 & 19.2 \\
+MPI (host-staged)  & 29 & 3.4 & 4.2 & 4.2 \\
+\midrule
+\multicolumn{5}{l}{\emph{Two nodes (2$\times$ 2$\times$ H100)}} \\
+PENNY ring, 2 ch   & 121 & 2.7 & 2.9 & 3.0 \\
+PENNY ring, 16 ch  & 132 & 4.5 & 10.8 & 11.8 \\
+PENNY ring, 16 ch, \code{--map-by node} & 134 & 4.6 & 10.8 & 11.8 \\
+PENNY tree, 2 ch   & 77 & 1.3 & 1.9 & 1.9 \\
+PENNY tree, 16 ch  & 74 & 1.9 & 9.2 & 11.4 \\
+NCCL match, 2 ch   & 101 & 6.6 & 11.0 & 11.3 \\
+NCCL match, 16 ch  & 103 & 7.0 & 5.1$^*$ & 16.9 \\
+NCCL tuned         & 60 & 6.7 & 5.1$^*$ & 23.7 \\
+MPI (host-staged)  & 30 & 4.3 & 4.7 & 4.6 \\
+\bottomrule
+\end{tabular}
+\caption{Latency of a 4-byte all-reduce and bus bandwidth at the DDP bucket sizes and 128\,MB.
+$^*$A single measurement well below the neighboring sizes (NCCL match reaches 19.5\,GB/s at 16\,MB). We treat it as an outlier, probably other traffic on the shared cloud network, and did not have time to repeat it.}
+\label{tab:bench}
+\end{table}
+
+\paragraph{Ring vs.\ tree.}
+The ring has the higher bandwidth everywhere.
+Across nodes, the tree has the lower latency (74--77\,\textmu s vs.\ 121--134\,\textmu s).
+For four ranks, the ring needs 6 sequential steps, each limited by a network hop, while the tree needs 4, of which only 2 cross the network.
+On one node with 2 ranks, the tree degenerates to ``send up, send back''.
+Its phases do not overlap, so each direction of the link idles half the time, and it gets about half the ring's bandwidth (3.9 vs.\ 8.0\,GB/s at 2 channels).
+With 16 channels across nodes, the tree nearly catches up (11.4 vs.\ 11.8\,GB/s).
+We attribute this to the per-channel rotated roots: at any moment some channels are pushing data up in one direction and others in the other, so the network link, which limits both algorithms, is used in both directions.
+
+\paragraph{PENNY vs.\ NCCL.}
+With identical algorithm, protocol and a single channel, NCCL reaches 17.4\,GB/s on one node, while our ring reaches 4.1\,GB/s.
+The gap is therefore in per-channel throughput, not in the algorithm.
+Our \code{genericOp} moves one scalar per thread per iteration and recomputes slot pointers in the inner loop.
+One block of 512 threads issuing 4-byte accesses across PCIe cannot keep enough memory operations in flight.
+NCCL uses 16-byte vector loads and an unrolled copy loop.
+Adding channels adds blocks and therefore more accesses in flight, which is why PENNY scales almost linearly with channels (4.1$\to$8.0$\to$13.5$\to$14.3$\to$15.5\,GB/s), while NCCL is near its peak with one channel.
+Our small-message latency floor (38\,\textmu s) is also above tuned NCCL (23\,\textmu s).
+Each step of our Simple protocol waits for a counter, fences, barriers and writes a counter.
+Tuned NCCL instead selects its low-latency protocol, which sends a flag together with the data.
+
+\paragraph{PENNY vs.\ MPI.}
+Up to about 256\,KB on one node and 1\,MB across nodes, host-staged MPI matches or beats PENNY, and across nodes it has by far the lowest latency (30\,\textmu s).
+For a tiny buffer, one host copy and one MPI message cost less than a kernel launch plus $2(P-1)$ flow-controlled steps.
+Across nodes, each of our steps traverses GPU $\to$ host slot $\to$ proxy $\to$ MPI $\to$ proxy $\to$ GPU.
+For large buffers, MPI plateaus at 4.2--4.7\,GB/s because every byte crosses host memory, and PENNY overtakes it from about 4\,MB.
+
+\paragraph{Effect of the ring topology across nodes.}
+With 16 channels our ring reaches 11.8\,GB/s across nodes.
+This is about 94\% of the NIC's reported 12.5\,GB/s (100\,Gb/s), and about 70\% of NCCL match.
+The NIC counters (\code{port\_xmit\_data} on \code{mlx5\_0}) show each node sending the same $\sim$5.1\,GB per 128\,MB benchmark run with 1, 2, 4 or 8 channels, in both rank orders.
+That is consistent with one ring crossing per all-reduce plus protocol overhead, so channels split the inter-node traffic without adding any.
+Under \code{--map-by node}, rank order alternates between nodes, but our ring still crosses only twice (\code{penny\_check} shows $0\to2\to1\to3\to0$), and bandwidth is unchanged.
+Each node had only one NIC, so we could not demonstrate the other half of our design, which spreads channels' crossings across GPUs and NICs.
+We would expect that to matter on nodes with one NIC per GPU.
+
+One observation remains unexplained.
+NCCL's cross-node bus bandwidth (16.9\,GB/s match, 23.7\,GB/s tuned) exceeds the reported link rate, which bus bandwidth should not do if every ring byte crosses the link.
+Either the virtual function under-reports the physical port rate, or NCCL moves fewer bytes over the network than the bus-bandwidth formula assumes.
+We did not have time to settle which.
+
+\subsection{Distributed training}
+
+We trained ResNet-18 with PyTorch DDP for 200 steps (batch 256 per rank) using three gradient-communication modes:
+\begin{itemize}
+  \item \code{nccl}: built-in DDP, which overlaps the all-reduce with the backward pass;
+  \item \code{nccl-hook}: a communication hook calling \code{torch.distributed.all\_reduce};
+  \item \code{penny}: a hook calling our library with its default 2 channels.
+\end{itemize}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\linewidth]{figures/loss_curves.png}
+\caption{Training loss with each communication mode.}
+\label{fig:loss}
+\end{figure}
+
+\begin{table}[H]
+\centering\small
+\begin{tabular}{lrr}
+\toprule
+& Step time (ms) & All-reduce per step (ms, 3 calls) \\
+\midrule
+One node, \code{nccl}       & 11.25 & overlapped \\
+One node, \code{nccl-hook}  & 13.17 & 3.17 \\
+One node, \code{penny}      & 16.42 & 6.42 \\
+Two nodes, \code{nccl}      & 10.83 & overlapped \\
+Two nodes, \code{nccl-hook} & 13.35 & 6.35 \\
+Two nodes, \code{penny}     & 33.38 & 23.92 \\
+\bottomrule
+\end{tabular}
+\caption{Step time and all-reduce time per training step.}
+\label{tab:train}
+\end{table}
+
+\paragraph{Loss agreement.}
+On one node, the mean absolute loss difference from \code{nccl} is 0.050 for \code{nccl-hook} and 0.045 for \code{penny}, so PENNY agrees as well as NCCL's own hook does.
+Across nodes, \code{nccl} and \code{nccl-hook} are bit-identical (NCCL chose the same algorithm and summation order), and \code{penny} differs by 0.047 on average.
+PENNY is itself deterministic: a rerun across nodes gave an identical curve.
+Its difference from NCCL therefore comes only from a different order of floating-point additions.
+That difference grows over training to the same size as the run-to-run variation between the two NCCL modes on one node.
+
+\paragraph{Speed.}
+Forward and backward passes dominate step time.
+Built-in \code{nccl} is fastest because it overlaps communication with the backward pass, which both hooks give up.
+Against \code{nccl-hook}, PENNY's all-reduce is 2.0$\times$ slower on one node and 3.8$\times$ slower across nodes, consistent with Section~\ref{sec:bench} at 2 channels.
+Across nodes, our 2-channel ring reaches only 2.9\,GB/s at 25\,MB, and the net path adds proxy and host staging.
+Training with 16 channels should narrow the gap. We did not measure it.
+
+\paragraph{A deployment pitfall.}
+Training across nodes initially hung in PyTorch's rendezvous.
+\code{run\_train.sh} sets \code{MASTER\_ADDR} to \code{\$(hostname)}, and the cloud hostnames did not resolve from the other node.
+Setting it to the first node's private IP fixed the hang.
+
+% ---------------------------------------------------------------------------
+\section{Conclusion}
+\label{sec:conclusion}
+
+We built a correct ring and tree all-reduce into PENNY.
+Both are exact across every type, rank count, channel count and transport we tested, and both carry real DDP training with loss curves that match NCCL's.
+
+\paragraph{Key design challenges for CCLs.}
+The hardest part of a CCL is not the algorithm but the protocol under it.
+Each step has strict obligations:
+\begin{itemize}
+  \item the counter must be read once per iteration, with a volatile load;
+  \item data must be visible before the counter is published;
+  \item slot reads must finish before the head is freed;
+  \item both ends must do exactly the same number of steps, including empty ones.
+\end{itemize}
+Violations rarely produce wrong answers.
+They produce \emph{hangs}, which give little information and may be intermittent under weak memory ordering.
+A second challenge is that topology assumptions leak into every layer.
+Adding a tree meant changing the channel record, connection setup and primitives, not just writing a new schedule.
+We also had to notice that the setup protocol could not distinguish two connections to the same peer.
+
+\paragraph{Future improvements.}
+Our measurements point to clear next steps:
+\begin{itemize}
+  \item \textbf{Vectorize \code{genericOp}.} 16-byte loads, an unrolled loop and hoisted slot pointers would close most of the single-channel gap to NCCL, which is the root cause of our bandwidth deficit and of the training slowdown.
+  \item \textbf{Add a low-latency protocol.} A protocol that sends flags with the data would cut the per-step fence/barrier/counter cost that sets our 38\,\textmu s floor.
+  \item \textbf{Overlap the tree's phases.} This would remove the half-idle links we measured for small rank counts.
+  \item \textbf{Choose an algorithm automatically.} Selecting ring or tree by message size and rank count, as NCCL's tuner does, would combine the tree's small-message latency with the ring's bandwidth.
+  \item \textbf{Measure on multi-NIC nodes.} Repeating the cross-node experiments on nodes with one NIC per GPU would test whether spreading channels' crossing points pays off.
+\end{itemize}
+
+\paragraph{Pedagogy.}
+The lab's structure worked well for us:
+\begin{itemize}
+  \item The prep questions on volatile reads, fences, barriers and step counts addressed the exact misconceptions that cause hangs later.
+  \item The debugging order the lab suggests (CPU simulator, then 2 ranks on one GPU machine, then more ranks, then the net transport, then multiple nodes) let us isolate each class of bug before it was mixed with others.
+  \item \code{test\_device\_sim}, with real barriers on CPU threads, caught synchronization mistakes without a GPU, which was valuable since GPU time was rented and limited.
+  \item The open-ended Part 2 was the most instructive part. It forced us to understand \emph{why} PENNY is structured as it is, rather than only filling in functions.
+\end{itemize}
+One difficulty was the split of work between partners.
+Part 2 builds directly on Part 1's primitives, so the second partner had to read and fully understand code they did not write before generalizing it.
+Shared GPU time on a shared cloud network also made some measurements noisy, and we could not always repeat outliers.
+
+\paragraph{Other observations.}
+Two results surprised us.
+First, host-staged MPI beats a GPU-native library for small messages, which is a reminder that kernel launch and flow-control overheads matter as much as link bandwidth.
+Second, NCCL's cross-node bus bandwidth exceeded the reported NIC rate.
+We could not resolve this.
+It suggests that either the hardware reports a lower rate than the port carries, or the bus-bandwidth model does not describe how NCCL moves data across nodes.
+
+\section*{Sources}
+\begin{itemize}
+  \item The lab guide (sections 2, 4--6 and 8) and the provided PENNY source (\code{src/transport/p2p.cc}, \code{src/channel.cc}, \code{src/device/primitives.h}).
+  \item NCCL's \code{src/device/prims\_simple.h} as a reference for \code{genericOp}.
+  \item NVIDIA, ``Introducing Low-Level GPU Virtual Memory Management,'' \url{https://developer.nvidia.com/blog/introducing-low-level-gpu-virtual-memory-management/}.
+  \item ``Demystifying NCCL,'' \url{https://arxiv.org/html/2507.04786v3}.
+\end{itemize}
+
+\end{document}

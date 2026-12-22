@@ -1,0 +1,20 @@
+SILVIA time log ---------------------
+ESTIMATE of time to complete assignment: 10 hours
+
+```text
+        Time     Time
+Date    Started  Spent  Work completed
+------  -------  -----  -------------------------------------------
+12/15   1:00pm   0:30   Initial repository setup & group share
+12/19   1:30pm   5:00   Tree implementation and testing
+12/21   6:30pm   5:00   Single-node and double-node testing, results and logs
+12/22  12:00pm   1:00   Part 3 plots and discussions
+                 -----
+                11:30   TOTAL time spent
+```
+TOTAL TOGETHER: 14:30
+
+This lab was a bit of a nightmare. Lots of moving parts, lots of design decisions to
+make with down-the-road tradeoffs for each; the biggest thing that I didn't like was
+having to rent GPU time, especially as someone who prides myself on building things
+to be light and local. 
