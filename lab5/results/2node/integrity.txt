@@ -1,0 +1,64 @@
+OK   type=float32 algo=0 p2p_disable=0 ch=1 default
+OK   type=float32 algo=0 p2p_disable=0 ch=1 --map-by node
+OK   type=float32 algo=0 p2p_disable=0 ch=3 default
+OK   type=float32 algo=0 p2p_disable=0 ch=3 --map-by node
+OK   type=float32 algo=0 p2p_disable=1 ch=1 default
+OK   type=float32 algo=0 p2p_disable=1 ch=1 --map-by node
+OK   type=float32 algo=0 p2p_disable=1 ch=3 default
+OK   type=float32 algo=0 p2p_disable=1 ch=3 --map-by node
+OK   type=float32 algo=1 p2p_disable=0 ch=1 default
+OK   type=float32 algo=1 p2p_disable=0 ch=1 --map-by node
+OK   type=float32 algo=1 p2p_disable=0 ch=3 default
+OK   type=float32 algo=1 p2p_disable=0 ch=3 --map-by node
+OK   type=float32 algo=1 p2p_disable=1 ch=1 default
+OK   type=float32 algo=1 p2p_disable=1 ch=1 --map-by node
+OK   type=float32 algo=1 p2p_disable=1 ch=3 default
+OK   type=float32 algo=1 p2p_disable=1 ch=3 --map-by node
+OK   type=float64 algo=0 p2p_disable=0 ch=1 default
+OK   type=float64 algo=0 p2p_disable=0 ch=1 --map-by node
+OK   type=float64 algo=0 p2p_disable=0 ch=3 default
+OK   type=float64 algo=0 p2p_disable=0 ch=3 --map-by node
+OK   type=float64 algo=0 p2p_disable=1 ch=1 default
+OK   type=float64 algo=0 p2p_disable=1 ch=1 --map-by node
+OK   type=float64 algo=0 p2p_disable=1 ch=3 default
+OK   type=float64 algo=0 p2p_disable=1 ch=3 --map-by node
+OK   type=float64 algo=1 p2p_disable=0 ch=1 default
+OK   type=float64 algo=1 p2p_disable=0 ch=1 --map-by node
+OK   type=float64 algo=1 p2p_disable=0 ch=3 default
+OK   type=float64 algo=1 p2p_disable=0 ch=3 --map-by node
+OK   type=float64 algo=1 p2p_disable=1 ch=1 default
+OK   type=float64 algo=1 p2p_disable=1 ch=1 --map-by node
+OK   type=float64 algo=1 p2p_disable=1 ch=3 default
+OK   type=float64 algo=1 p2p_disable=1 ch=3 --map-by node
+OK   type=int32 algo=0 p2p_disable=0 ch=1 default
+OK   type=int32 algo=0 p2p_disable=0 ch=1 --map-by node
+OK   type=int32 algo=0 p2p_disable=0 ch=3 default
+OK   type=int32 algo=0 p2p_disable=0 ch=3 --map-by node
+OK   type=int32 algo=0 p2p_disable=1 ch=1 default
+OK   type=int32 algo=0 p2p_disable=1 ch=1 --map-by node
+OK   type=int32 algo=0 p2p_disable=1 ch=3 default
+OK   type=int32 algo=0 p2p_disable=1 ch=3 --map-by node
+OK   type=int32 algo=1 p2p_disable=0 ch=1 default
+OK   type=int32 algo=1 p2p_disable=0 ch=1 --map-by node
+OK   type=int32 algo=1 p2p_disable=0 ch=3 default
+OK   type=int32 algo=1 p2p_disable=0 ch=3 --map-by node
+OK   type=int32 algo=1 p2p_disable=1 ch=1 default
+OK   type=int32 algo=1 p2p_disable=1 ch=1 --map-by node
+OK   type=int32 algo=1 p2p_disable=1 ch=3 default
+OK   type=int32 algo=1 p2p_disable=1 ch=3 --map-by node
+OK   type=int64 algo=0 p2p_disable=0 ch=1 default
+OK   type=int64 algo=0 p2p_disable=0 ch=1 --map-by node
+OK   type=int64 algo=0 p2p_disable=0 ch=3 default
+OK   type=int64 algo=0 p2p_disable=0 ch=3 --map-by node
+OK   type=int64 algo=0 p2p_disable=1 ch=1 default
+OK   type=int64 algo=0 p2p_disable=1 ch=1 --map-by node
+OK   type=int64 algo=0 p2p_disable=1 ch=3 default
+OK   type=int64 algo=0 p2p_disable=1 ch=3 --map-by node
+OK   type=int64 algo=1 p2p_disable=0 ch=1 default
+OK   type=int64 algo=1 p2p_disable=0 ch=1 --map-by node
+OK   type=int64 algo=1 p2p_disable=0 ch=3 default
+OK   type=int64 algo=1 p2p_disable=0 ch=3 --map-by node
+OK   type=int64 algo=1 p2p_disable=1 ch=1 default
+OK   type=int64 algo=1 p2p_disable=1 ch=1 --map-by node
+OK   type=int64 algo=1 p2p_disable=1 ch=3 default
+OK   type=int64 algo=1 p2p_disable=1 ch=3 --map-by node

@@ -1,0 +1,17 @@
+=== training
+nccl rc=0
+nccl-hook rc=0
+penny rc=0
+=== sweep
+Host key verification failed.
+Host key verification failed.
+Host key verification failed.
+Host key verification failed.
+Host key verification failed.
+Host key verification failed.
+Host key verification failed.
+Host key verification failed.
+Host key verification failed.
+Host key verification failed.
+=== integrity (cross-node)
+SESSION2 DONE

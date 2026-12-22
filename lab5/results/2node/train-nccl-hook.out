@@ -1,0 +1,14 @@
+step     0  loss 2.5871
+step    20  loss 2.1540
+step    40  loss 1.9675
+step    60  loss 1.7247
+step    80  loss 1.4429
+step   100  loss 1.1971
+step   120  loss 1.0237
+step   140  loss 0.7803
+step   160  loss 0.4902
+step   180  loss 0.4235
+step   199  loss 0.3116
+comm nccl-hook, ranks 4, batch 256 for each rank
+time for each step: 13.35 ms
+time in the all-reduce for each step: 6.35 ms (3 calls)

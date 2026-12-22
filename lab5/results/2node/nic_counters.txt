@@ -1,0 +1,9 @@
+# mlx5_0 port_xmit_data deltas (units of 4 bytes), ring, 33554432 float32 (128 MB), 5 iters + warmup
+order=default  ch=1  nodeA_xmit_MB=5109     nodeB_xmit_MB=5109     check=ok busbw=1.561
+order=default  ch=2  nodeA_xmit_MB=5109     nodeB_xmit_MB=5109     check=ok busbw=2.973
+order=default  ch=4  nodeA_xmit_MB=5109     nodeB_xmit_MB=5109     check=ok busbw=5.538
+order=default  ch=8  nodeA_xmit_MB=5109     nodeB_xmit_MB=5109     check=ok busbw=9.530
+order=--map-by node ch=1  nodeA_xmit_MB=5109     nodeB_xmit_MB=5109     check=ok busbw=1.563
+order=--map-by node ch=2  nodeA_xmit_MB=5109     nodeB_xmit_MB=5109     check=ok busbw=2.978
+order=--map-by node ch=4  nodeA_xmit_MB=5109     nodeB_xmit_MB=5109     check=ok busbw=5.506
+order=--map-by node ch=8  nodeA_xmit_MB=5109     nodeB_xmit_MB=5109     check=ok busbw=9.636

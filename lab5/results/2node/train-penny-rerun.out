@@ -1,0 +1,15 @@
+PENNY: warning: this MPI library does not report support for GPU memory (contact teaching staff if you cannot resolve). The net transport moves each slot through host memory. Set PENNY_NET_GPU_SLOTS=1 to give MPI GPU addresses anyway.
+step     0  loss 2.5871
+step    20  loss 2.2351
+step    40  loss 1.9466
+step    60  loss 1.7364
+step    80  loss 1.4685
+step   100  loss 1.2284
+step   120  loss 1.0678
+step   140  loss 0.7568
+step   160  loss 0.5755
+step   180  loss 0.4321
+step   199  loss 0.3624
+comm penny, ranks 4, batch 256 for each rank
+time for each step: 33.48 ms
+time in the all-reduce for each step: 24.04 ms (3 calls)
