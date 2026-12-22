@@ -1,0 +1,18 @@
+[W1222 00:16:57.411875820 socket.cpp:200] [c10d] The hostname of the client socket cannot be retrieved. err=-3
+[W1222 00:16:57.423340778 socket.cpp:200] [c10d] The hostname of the client socket cannot be retrieved. err=-3
+[W1222 00:16:57.453308470 socket.cpp:200] [c10d] The hostname of the client socket cannot be retrieved. err=-3
+[W1222 00:16:57.475129210 socket.cpp:200] [c10d] The hostname of the client socket cannot be retrieved. err=-3
+step     0  loss 2.5871
+step    20  loss 2.1459
+step    40  loss 1.8484
+step    60  loss 1.4129
+step    80  loss 1.0671
+step   100  loss 0.8579
+step   120  loss 0.7348
+step   140  loss 0.4482
+step   160  loss 0.4706
+step   180  loss 0.2671
+step   199  loss 0.2585
+comm nccl-hook, ranks 2, batch 256 for each rank
+time for each step: 13.17 ms
+time in the all-reduce for each step: 3.17 ms (3 calls)

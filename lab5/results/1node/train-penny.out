@@ -1,0 +1,22 @@
+[W1222 00:17:05.778772593 socket.cpp:200] [c10d] The hostname of the client socket cannot be retrieved. err=-3
+[W1222 00:17:05.784475622 socket.cpp:200] [c10d] The hostname of the client socket cannot be retrieved. err=-3
+[W1222 00:17:05.795086776 socket.cpp:200] [c10d] The hostname of the client socket cannot be retrieved. err=-3
+[W1222 00:17:05.815880441 socket.cpp:200] [c10d] The hostname of the client socket cannot be retrieved. err=-3
+[LOG_CAT_SBGP] libnuma.so: cannot open shared object file: No such file or directory
+[LOG_CAT_SBGP] Failed to dlopen libnuma.so. Fallback to GROUP_BY_SOCKET manual.
+[LOG_CAT_SBGP] libnuma.so: cannot open shared object file: No such file or directory
+[LOG_CAT_SBGP] Failed to dlopen libnuma.so. Fallback to GROUP_BY_SOCKET manual.
+step     0  loss 2.5871
+step    20  loss 2.1622
+step    40  loss 1.7991
+step    60  loss 1.3128
+step    80  loss 1.0688
+step   100  loss 0.8916
+step   120  loss 0.7346
+step   140  loss 0.4817
+step   160  loss 0.3965
+step   180  loss 0.3114
+step   199  loss 0.1867
+comm penny, ranks 2, batch 256 for each rank
+time for each step: 16.42 ms
+time in the all-reduce for each step: 6.42 ms (3 calls)

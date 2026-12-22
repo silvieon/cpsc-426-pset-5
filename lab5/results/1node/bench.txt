@@ -1,0 +1,221 @@
+### ring: ./scripts/penny_run.sh ./build-nccl/penny_bench --sizes 1,16,256,4096,65536,262144,1048576,4194304,6553600,16777216,33554432 --channels 1
+BENCH impl=penny algo=0 ranks=2 channels=1 type=float32 count=1 check=ok avg_ms=0.0408 min_ms=0.0376 algbw=0.000 busbw=0.000
+BENCH impl=penny algo=0 ranks=2 channels=1 type=float32 count=16 check=ok avg_ms=0.0419 min_ms=0.0377 algbw=0.002 busbw=0.002
+BENCH impl=penny algo=0 ranks=2 channels=1 type=float32 count=256 check=ok avg_ms=0.0427 min_ms=0.0376 algbw=0.024 busbw=0.024
+BENCH impl=penny algo=0 ranks=2 channels=1 type=float32 count=4096 check=ok avg_ms=0.0504 min_ms=0.0457 algbw=0.325 busbw=0.325
+BENCH impl=penny algo=0 ranks=2 channels=1 type=float32 count=65536 check=ok avg_ms=0.0976 min_ms=0.0846 algbw=2.686 busbw=2.686
+BENCH impl=penny algo=0 ranks=2 channels=1 type=float32 count=262144 check=ok avg_ms=0.2085 min_ms=0.2017 algbw=5.030 busbw=5.030
+BENCH impl=penny algo=0 ranks=2 channels=1 type=float32 count=1048576 check=ok avg_ms=1.0961 min_ms=1.0879 algbw=3.827 busbw=3.827
+BENCH impl=penny algo=0 ranks=2 channels=1 type=float32 count=4194304 check=ok avg_ms=4.3026 min_ms=4.2943 algbw=3.899 busbw=3.899
+BENCH impl=penny algo=0 ranks=2 channels=1 type=float32 count=6553600 check=ok avg_ms=6.4581 min_ms=6.3972 algbw=4.059 busbw=4.059
+BENCH impl=penny algo=0 ranks=2 channels=1 type=float32 count=16777216 check=ok avg_ms=16.3653 min_ms=16.2956 algbw=4.101 busbw=4.101
+BENCH impl=penny algo=0 ranks=2 channels=1 type=float32 count=33554432 check=ok avg_ms=32.6458 min_ms=32.5303 algbw=4.111 busbw=4.111
+BENCH PASS
+### algo1: ./scripts/penny_run.sh ./build-nccl/penny_bench --sizes 1,16,256,4096,65536,262144,1048576,4194304,6553600,16777216,33554432 --channels 1 --algo 1
+BENCH impl=penny algo=1 ranks=2 channels=1 type=float32 count=1 check=ok avg_ms=0.0491 min_ms=0.0477 algbw=0.000 busbw=0.000
+BENCH impl=penny algo=1 ranks=2 channels=1 type=float32 count=16 check=ok avg_ms=0.0482 min_ms=0.0473 algbw=0.001 busbw=0.001
+BENCH impl=penny algo=1 ranks=2 channels=1 type=float32 count=256 check=ok avg_ms=0.0503 min_ms=0.0430 algbw=0.020 busbw=0.020
+BENCH impl=penny algo=1 ranks=2 channels=1 type=float32 count=4096 check=ok avg_ms=0.0578 min_ms=0.0477 algbw=0.283 busbw=0.283
+BENCH impl=penny algo=1 ranks=2 channels=1 type=float32 count=65536 check=ok avg_ms=0.1606 min_ms=0.1470 algbw=1.633 busbw=1.633
+BENCH impl=penny algo=1 ranks=2 channels=1 type=float32 count=262144 check=ok avg_ms=0.4014 min_ms=0.3929 algbw=2.613 busbw=2.613
+BENCH impl=penny algo=1 ranks=2 channels=1 type=float32 count=1048576 check=ok avg_ms=1.8687 min_ms=1.8373 algbw=2.244 busbw=2.244
+BENCH impl=penny algo=1 ranks=2 channels=1 type=float32 count=4194304 check=ok avg_ms=8.3330 min_ms=8.3065 algbw=2.013 busbw=2.013
+BENCH impl=penny algo=1 ranks=2 channels=1 type=float32 count=6553600 check=ok avg_ms=13.1174 min_ms=13.0456 algbw=1.998 busbw=1.998
+BENCH impl=penny algo=1 ranks=2 channels=1 type=float32 count=16777216 check=ok avg_ms=33.6973 min_ms=33.6400 algbw=1.992 busbw=1.992
+BENCH impl=penny algo=1 ranks=2 channels=1 type=float32 count=33554432 check=ok avg_ms=67.4572 min_ms=67.3855 algbw=1.990 busbw=1.990
+BENCH PASS
+### ncclm: ./scripts/penny_run.sh ./build-nccl/penny_bench --sizes 1,16,256,4096,65536,262144,1048576,4194304,6553600,16777216,33554432 --channels 1 --impl nccl --nccl match
+BENCH impl=nccl-match algo=0 ranks=2 channels=1 type=float32 count=1 check=ok avg_ms=0.0384 min_ms=0.0348 algbw=0.000 busbw=0.000
+BENCH impl=nccl-match algo=0 ranks=2 channels=1 type=float32 count=16 check=ok avg_ms=0.0374 min_ms=0.0348 algbw=0.002 busbw=0.002
+BENCH impl=nccl-match algo=0 ranks=2 channels=1 type=float32 count=256 check=ok avg_ms=0.0361 min_ms=0.0346 algbw=0.028 busbw=0.028
+BENCH impl=nccl-match algo=0 ranks=2 channels=1 type=float32 count=4096 check=ok avg_ms=0.0437 min_ms=0.0406 algbw=0.375 busbw=0.375
+BENCH impl=nccl-match algo=0 ranks=2 channels=1 type=float32 count=65536 check=ok avg_ms=0.0697 min_ms=0.0599 algbw=3.759 busbw=3.759
+BENCH impl=nccl-match algo=0 ranks=2 channels=1 type=float32 count=262144 check=ok avg_ms=0.1045 min_ms=0.0953 algbw=10.038 busbw=10.038
+BENCH impl=nccl-match algo=0 ranks=2 channels=1 type=float32 count=1048576 check=ok avg_ms=0.2922 min_ms=0.2701 algbw=14.353 busbw=14.353
+BENCH impl=nccl-match algo=0 ranks=2 channels=1 type=float32 count=4194304 check=ok avg_ms=1.0127 min_ms=0.9875 algbw=16.568 busbw=16.568
+BENCH impl=nccl-match algo=0 ranks=2 channels=1 type=float32 count=6553600 check=ok avg_ms=1.6221 min_ms=1.5934 algbw=16.161 busbw=16.161
+BENCH impl=nccl-match algo=0 ranks=2 channels=1 type=float32 count=16777216 check=ok avg_ms=4.0620 min_ms=4.0386 algbw=16.521 busbw=16.521
+BENCH impl=nccl-match algo=0 ranks=2 channels=1 type=float32 count=33554432 check=ok avg_ms=7.7163 min_ms=7.6790 algbw=17.394 busbw=17.394
+BENCH PASS
+### ring: ./scripts/penny_run.sh ./build-nccl/penny_bench --sizes 1,16,256,4096,65536,262144,1048576,4194304,6553600,16777216,33554432 --channels 2
+BENCH impl=penny algo=0 ranks=2 channels=2 type=float32 count=1 check=ok avg_ms=0.0413 min_ms=0.0381 algbw=0.000 busbw=0.000
+BENCH impl=penny algo=0 ranks=2 channels=2 type=float32 count=16 check=ok avg_ms=0.0453 min_ms=0.0385 algbw=0.001 busbw=0.001
+BENCH impl=penny algo=0 ranks=2 channels=2 type=float32 count=256 check=ok avg_ms=0.0481 min_ms=0.0389 algbw=0.021 busbw=0.021
+BENCH impl=penny algo=0 ranks=2 channels=2 type=float32 count=4096 check=ok avg_ms=0.0537 min_ms=0.0483 algbw=0.305 busbw=0.305
+BENCH impl=penny algo=0 ranks=2 channels=2 type=float32 count=65536 check=ok avg_ms=0.0801 min_ms=0.0691 algbw=3.274 busbw=3.274
+BENCH impl=penny algo=0 ranks=2 channels=2 type=float32 count=262144 check=ok avg_ms=0.1206 min_ms=0.1180 algbw=8.692 busbw=8.692
+BENCH impl=penny algo=0 ranks=2 channels=2 type=float32 count=1048576 check=ok avg_ms=0.5695 min_ms=0.5430 algbw=7.364 busbw=7.364
+BENCH impl=penny algo=0 ranks=2 channels=2 type=float32 count=4194304 check=ok avg_ms=2.2322 min_ms=2.2156 algbw=7.516 busbw=7.516
+BENCH impl=penny algo=0 ranks=2 channels=2 type=float32 count=6553600 check=ok avg_ms=3.4653 min_ms=3.4549 algbw=7.565 busbw=7.565
+BENCH impl=penny algo=0 ranks=2 channels=2 type=float32 count=16777216 check=ok avg_ms=8.8097 min_ms=8.4446 algbw=7.618 busbw=7.618
+BENCH impl=penny algo=0 ranks=2 channels=2 type=float32 count=33554432 check=ok avg_ms=16.7804 min_ms=16.7310 algbw=7.998 busbw=7.998
+BENCH PASS
+### algo1: ./scripts/penny_run.sh ./build-nccl/penny_bench --sizes 1,16,256,4096,65536,262144,1048576,4194304,6553600,16777216,33554432 --channels 2 --algo 1
+BENCH impl=penny algo=1 ranks=2 channels=2 type=float32 count=1 check=ok avg_ms=0.0502 min_ms=0.0480 algbw=0.000 busbw=0.000
+BENCH impl=penny algo=1 ranks=2 channels=2 type=float32 count=16 check=ok avg_ms=0.0504 min_ms=0.0455 algbw=0.001 busbw=0.001
+BENCH impl=penny algo=1 ranks=2 channels=2 type=float32 count=256 check=ok avg_ms=0.0502 min_ms=0.0476 algbw=0.020 busbw=0.020
+BENCH impl=penny algo=1 ranks=2 channels=2 type=float32 count=4096 check=ok avg_ms=0.0617 min_ms=0.0483 algbw=0.266 busbw=0.266
+BENCH impl=penny algo=1 ranks=2 channels=2 type=float32 count=65536 check=ok avg_ms=0.1121 min_ms=0.1078 algbw=2.338 busbw=2.338
+BENCH impl=penny algo=1 ranks=2 channels=2 type=float32 count=262144 check=ok avg_ms=0.2636 min_ms=0.2588 algbw=3.977 busbw=3.977
+BENCH impl=penny algo=1 ranks=2 channels=2 type=float32 count=1048576 check=ok avg_ms=1.0139 min_ms=0.9922 algbw=4.137 busbw=4.137
+BENCH impl=penny algo=1 ranks=2 channels=2 type=float32 count=4194304 check=ok avg_ms=4.2217 min_ms=4.2141 algbw=3.974 busbw=3.974
+BENCH impl=penny algo=1 ranks=2 channels=2 type=float32 count=6553600 check=ok avg_ms=6.6954 min_ms=6.6079 algbw=3.915 busbw=3.915
+BENCH impl=penny algo=1 ranks=2 channels=2 type=float32 count=16777216 check=ok avg_ms=17.1086 min_ms=16.9891 algbw=3.923 busbw=3.923
+BENCH impl=penny algo=1 ranks=2 channels=2 type=float32 count=33554432 check=ok avg_ms=34.2995 min_ms=34.0729 algbw=3.913 busbw=3.913
+BENCH PASS
+### ncclm: ./scripts/penny_run.sh ./build-nccl/penny_bench --sizes 1,16,256,4096,65536,262144,1048576,4194304,6553600,16777216,33554432 --channels 2 --impl nccl --nccl match
+BENCH impl=nccl-match algo=0 ranks=2 channels=2 type=float32 count=1 check=ok avg_ms=0.0384 min_ms=0.0346 algbw=0.000 busbw=0.000
+BENCH impl=nccl-match algo=0 ranks=2 channels=2 type=float32 count=16 check=ok avg_ms=0.0386 min_ms=0.0350 algbw=0.002 busbw=0.002
+BENCH impl=nccl-match algo=0 ranks=2 channels=2 type=float32 count=256 check=ok avg_ms=0.0393 min_ms=0.0348 algbw=0.026 busbw=0.026
+BENCH impl=nccl-match algo=0 ranks=2 channels=2 type=float32 count=4096 check=ok avg_ms=0.0436 min_ms=0.0400 algbw=0.376 busbw=0.376
+BENCH impl=nccl-match algo=0 ranks=2 channels=2 type=float32 count=65536 check=ok avg_ms=0.0673 min_ms=0.0634 algbw=3.897 busbw=3.897
+BENCH impl=nccl-match algo=0 ranks=2 channels=2 type=float32 count=262144 check=ok avg_ms=0.0991 min_ms=0.0917 algbw=10.578 busbw=10.578
+BENCH impl=nccl-match algo=0 ranks=2 channels=2 type=float32 count=1048576 check=ok avg_ms=0.2727 min_ms=0.2472 algbw=15.382 busbw=15.382
+BENCH impl=nccl-match algo=0 ranks=2 channels=2 type=float32 count=4194304 check=ok avg_ms=0.9393 min_ms=0.9028 algbw=17.862 busbw=17.862
+BENCH impl=nccl-match algo=0 ranks=2 channels=2 type=float32 count=6553600 check=ok avg_ms=1.4509 min_ms=1.4201 algbw=18.068 busbw=18.068
+BENCH impl=nccl-match algo=0 ranks=2 channels=2 type=float32 count=16777216 check=ok avg_ms=3.6282 min_ms=3.5912 algbw=18.497 busbw=18.497
+BENCH impl=nccl-match algo=0 ranks=2 channels=2 type=float32 count=33554432 check=ok avg_ms=7.1723 min_ms=7.0819 algbw=18.713 busbw=18.713
+BENCH PASS
+### ring: ./scripts/penny_run.sh ./build-nccl/penny_bench --sizes 1,16,256,4096,65536,262144,1048576,4194304,6553600,16777216,33554432 --channels 4
+BENCH impl=penny algo=0 ranks=2 channels=4 type=float32 count=1 check=ok avg_ms=0.0392 min_ms=0.0379 algbw=0.000 busbw=0.000
+BENCH impl=penny algo=0 ranks=2 channels=4 type=float32 count=16 check=ok avg_ms=0.0521 min_ms=0.0478 algbw=0.001 busbw=0.001
+BENCH impl=penny algo=0 ranks=2 channels=4 type=float32 count=256 check=ok avg_ms=0.0495 min_ms=0.0474 algbw=0.021 busbw=0.021
+BENCH impl=penny algo=0 ranks=2 channels=4 type=float32 count=4096 check=ok avg_ms=0.0523 min_ms=0.0480 algbw=0.313 busbw=0.313
+BENCH impl=penny algo=0 ranks=2 channels=4 type=float32 count=65536 check=ok avg_ms=0.0825 min_ms=0.0673 algbw=3.176 busbw=3.176
+BENCH impl=penny algo=0 ranks=2 channels=4 type=float32 count=262144 check=ok avg_ms=0.1193 min_ms=0.1150 algbw=8.788 busbw=8.788
+BENCH impl=penny algo=0 ranks=2 channels=4 type=float32 count=1048576 check=ok avg_ms=0.3489 min_ms=0.3309 algbw=12.023 busbw=12.023
+BENCH impl=penny algo=0 ranks=2 channels=4 type=float32 count=4194304 check=ok avg_ms=1.3009 min_ms=1.2827 algbw=12.896 busbw=12.896
+BENCH impl=penny algo=0 ranks=2 channels=4 type=float32 count=6553600 check=ok avg_ms=2.0293 min_ms=2.0149 algbw=12.918 busbw=12.918
+BENCH impl=penny algo=0 ranks=2 channels=4 type=float32 count=16777216 check=ok avg_ms=5.1546 min_ms=5.1461 algbw=13.019 busbw=13.019
+BENCH impl=penny algo=0 ranks=2 channels=4 type=float32 count=33554432 check=ok avg_ms=9.9391 min_ms=9.9041 algbw=13.504 busbw=13.504
+BENCH PASS
+### algo1: ./scripts/penny_run.sh ./build-nccl/penny_bench --sizes 1,16,256,4096,65536,262144,1048576,4194304,6553600,16777216,33554432 --channels 4 --algo 1
+BENCH impl=penny algo=1 ranks=2 channels=4 type=float32 count=1 check=ok avg_ms=0.0491 min_ms=0.0471 algbw=0.000 busbw=0.000
+BENCH impl=penny algo=1 ranks=2 channels=4 type=float32 count=16 check=ok avg_ms=0.0723 min_ms=0.0616 algbw=0.001 busbw=0.001
+BENCH impl=penny algo=1 ranks=2 channels=4 type=float32 count=256 check=ok avg_ms=0.0708 min_ms=0.0676 algbw=0.014 busbw=0.014
+BENCH impl=penny algo=1 ranks=2 channels=4 type=float32 count=4096 check=ok avg_ms=0.0705 min_ms=0.0678 algbw=0.233 busbw=0.233
+BENCH impl=penny algo=1 ranks=2 channels=4 type=float32 count=65536 check=ok avg_ms=0.1101 min_ms=0.0981 algbw=2.382 busbw=2.382
+BENCH impl=penny algo=1 ranks=2 channels=4 type=float32 count=262144 check=ok avg_ms=0.1835 min_ms=0.1757 algbw=5.713 busbw=5.713
+BENCH impl=penny algo=1 ranks=2 channels=4 type=float32 count=1048576 check=ok avg_ms=0.5982 min_ms=0.5774 algbw=7.011 busbw=7.011
+BENCH impl=penny algo=1 ranks=2 channels=4 type=float32 count=4194304 check=ok avg_ms=2.3450 min_ms=2.3234 algbw=7.154 busbw=7.154
+BENCH impl=penny algo=1 ranks=2 channels=4 type=float32 count=6553600 check=ok avg_ms=3.7151 min_ms=3.6779 algbw=7.056 busbw=7.056
+BENCH impl=penny algo=1 ranks=2 channels=4 type=float32 count=16777216 check=ok avg_ms=8.9799 min_ms=8.8576 algbw=7.473 busbw=7.473
+BENCH impl=penny algo=1 ranks=2 channels=4 type=float32 count=33554432 check=ok avg_ms=17.7698 min_ms=17.6502 algbw=7.553 busbw=7.553
+BENCH PASS
+### ncclm: ./scripts/penny_run.sh ./build-nccl/penny_bench --sizes 1,16,256,4096,65536,262144,1048576,4194304,6553600,16777216,33554432 --channels 4 --impl nccl --nccl match
+BENCH impl=nccl-match algo=0 ranks=2 channels=4 type=float32 count=1 check=ok avg_ms=0.0396 min_ms=0.0346 algbw=0.000 busbw=0.000
+BENCH impl=nccl-match algo=0 ranks=2 channels=4 type=float32 count=16 check=ok avg_ms=0.0417 min_ms=0.0351 algbw=0.002 busbw=0.002
+BENCH impl=nccl-match algo=0 ranks=2 channels=4 type=float32 count=256 check=ok avg_ms=0.0390 min_ms=0.0346 algbw=0.026 busbw=0.026
+BENCH impl=nccl-match algo=0 ranks=2 channels=4 type=float32 count=4096 check=ok avg_ms=0.0465 min_ms=0.0407 algbw=0.353 busbw=0.353
+BENCH impl=nccl-match algo=0 ranks=2 channels=4 type=float32 count=65536 check=ok avg_ms=0.0772 min_ms=0.0698 algbw=3.396 busbw=3.396
+BENCH impl=nccl-match algo=0 ranks=2 channels=4 type=float32 count=262144 check=ok avg_ms=0.1045 min_ms=0.0977 algbw=10.038 busbw=10.038
+BENCH impl=nccl-match algo=0 ranks=2 channels=4 type=float32 count=1048576 check=ok avg_ms=0.2703 min_ms=0.2474 algbw=15.519 busbw=15.519
+BENCH impl=nccl-match algo=0 ranks=2 channels=4 type=float32 count=4194304 check=ok avg_ms=0.9220 min_ms=0.8850 algbw=18.196 busbw=18.196
+BENCH impl=nccl-match algo=0 ranks=2 channels=4 type=float32 count=6553600 check=ok avg_ms=1.4034 min_ms=1.3807 algbw=18.679 busbw=18.679
+BENCH impl=nccl-match algo=0 ranks=2 channels=4 type=float32 count=16777216 check=ok avg_ms=3.5323 min_ms=3.4812 algbw=18.999 busbw=18.999
+BENCH impl=nccl-match algo=0 ranks=2 channels=4 type=float32 count=33554432 check=ok avg_ms=7.0172 min_ms=6.9253 algbw=19.127 busbw=19.127
+BENCH PASS
+### ring: ./scripts/penny_run.sh ./build-nccl/penny_bench --sizes 1,16,256,4096,65536,262144,1048576,4194304,6553600,16777216,33554432 --channels 8
+BENCH impl=penny algo=0 ranks=2 channels=8 type=float32 count=1 check=ok avg_ms=0.0411 min_ms=0.0381 algbw=0.000 busbw=0.000
+BENCH impl=penny algo=0 ranks=2 channels=8 type=float32 count=16 check=ok avg_ms=0.0599 min_ms=0.0542 algbw=0.001 busbw=0.001
+BENCH impl=penny algo=0 ranks=2 channels=8 type=float32 count=256 check=ok avg_ms=0.0574 min_ms=0.0489 algbw=0.018 busbw=0.018
+BENCH impl=penny algo=0 ranks=2 channels=8 type=float32 count=4096 check=ok avg_ms=0.0643 min_ms=0.0582 algbw=0.255 busbw=0.255
+BENCH impl=penny algo=0 ranks=2 channels=8 type=float32 count=65536 check=ok avg_ms=0.1007 min_ms=0.0791 algbw=2.604 busbw=2.604
+BENCH impl=penny algo=0 ranks=2 channels=8 type=float32 count=262144 check=ok avg_ms=0.1361 min_ms=0.1199 algbw=7.703 busbw=7.703
+BENCH impl=penny algo=0 ranks=2 channels=8 type=float32 count=1048576 check=ok avg_ms=0.3501 min_ms=0.3282 algbw=11.979 busbw=11.979
+BENCH impl=penny algo=0 ranks=2 channels=8 type=float32 count=4194304 check=ok avg_ms=1.2031 min_ms=1.1808 algbw=13.945 busbw=13.945
+BENCH impl=penny algo=0 ranks=2 channels=8 type=float32 count=6553600 check=ok avg_ms=1.8829 min_ms=1.8738 algbw=13.922 busbw=13.922
+BENCH impl=penny algo=0 ranks=2 channels=8 type=float32 count=16777216 check=ok avg_ms=4.6845 min_ms=4.6654 algbw=14.326 busbw=14.326
+BENCH impl=penny algo=0 ranks=2 channels=8 type=float32 count=33554432 check=ok avg_ms=9.3787 min_ms=9.2572 algbw=14.311 busbw=14.311
+BENCH PASS
+### algo1: ./scripts/penny_run.sh ./build-nccl/penny_bench --sizes 1,16,256,4096,65536,262144,1048576,4194304,6553600,16777216,33554432 --channels 8 --algo 1
+BENCH impl=penny algo=1 ranks=2 channels=8 type=float32 count=1 check=ok avg_ms=0.0511 min_ms=0.0480 algbw=0.000 busbw=0.000
+BENCH impl=penny algo=1 ranks=2 channels=8 type=float32 count=16 check=ok avg_ms=0.1034 min_ms=0.0961 algbw=0.001 busbw=0.001
+BENCH impl=penny algo=1 ranks=2 channels=8 type=float32 count=256 check=ok avg_ms=0.0983 min_ms=0.0933 algbw=0.010 busbw=0.010
+BENCH impl=penny algo=1 ranks=2 channels=8 type=float32 count=4096 check=ok avg_ms=0.1018 min_ms=0.0977 algbw=0.161 busbw=0.161
+BENCH impl=penny algo=1 ranks=2 channels=8 type=float32 count=65536 check=ok avg_ms=0.1364 min_ms=0.1183 algbw=1.923 busbw=1.923
+BENCH impl=penny algo=1 ranks=2 channels=8 type=float32 count=262144 check=ok avg_ms=0.1857 min_ms=0.1791 algbw=5.648 busbw=5.648
+BENCH impl=penny algo=1 ranks=2 channels=8 type=float32 count=1048576 check=ok avg_ms=0.5303 min_ms=0.5034 algbw=7.909 busbw=7.909
+BENCH impl=penny algo=1 ranks=2 channels=8 type=float32 count=4194304 check=ok avg_ms=1.6133 min_ms=1.5891 algbw=10.399 busbw=10.399
+BENCH impl=penny algo=1 ranks=2 channels=8 type=float32 count=6553600 check=ok avg_ms=2.3837 min_ms=2.3663 algbw=10.998 busbw=10.998
+BENCH impl=penny algo=1 ranks=2 channels=8 type=float32 count=16777216 check=ok avg_ms=5.8429 min_ms=5.7887 algbw=11.485 busbw=11.485
+BENCH impl=penny algo=1 ranks=2 channels=8 type=float32 count=33554432 check=ok avg_ms=10.9672 min_ms=10.8169 algbw=12.238 busbw=12.238
+BENCH PASS
+### ncclm: ./scripts/penny_run.sh ./build-nccl/penny_bench --sizes 1,16,256,4096,65536,262144,1048576,4194304,6553600,16777216,33554432 --channels 8 --impl nccl --nccl match
+BENCH impl=nccl-match algo=0 ranks=2 channels=8 type=float32 count=1 check=ok avg_ms=0.0372 min_ms=0.0348 algbw=0.000 busbw=0.000
+BENCH impl=nccl-match algo=0 ranks=2 channels=8 type=float32 count=16 check=ok avg_ms=0.0399 min_ms=0.0350 algbw=0.002 busbw=0.002
+BENCH impl=nccl-match algo=0 ranks=2 channels=8 type=float32 count=256 check=ok avg_ms=0.0387 min_ms=0.0349 algbw=0.026 busbw=0.026
+BENCH impl=nccl-match algo=0 ranks=2 channels=8 type=float32 count=4096 check=ok avg_ms=0.0433 min_ms=0.0405 algbw=0.378 busbw=0.378
+BENCH impl=nccl-match algo=0 ranks=2 channels=8 type=float32 count=65536 check=ok avg_ms=0.0761 min_ms=0.0688 algbw=3.443 busbw=3.443
+BENCH impl=nccl-match algo=0 ranks=2 channels=8 type=float32 count=262144 check=ok avg_ms=0.1045 min_ms=0.0982 algbw=10.033 busbw=10.033
+BENCH impl=nccl-match algo=0 ranks=2 channels=8 type=float32 count=1048576 check=ok avg_ms=0.2820 min_ms=0.2542 algbw=14.874 busbw=14.874
+BENCH impl=nccl-match algo=0 ranks=2 channels=8 type=float32 count=4194304 check=ok avg_ms=0.9253 min_ms=0.8945 algbw=18.131 busbw=18.131
+BENCH impl=nccl-match algo=0 ranks=2 channels=8 type=float32 count=6553600 check=ok avg_ms=1.4143 min_ms=1.3689 algbw=18.535 busbw=18.535
+BENCH impl=nccl-match algo=0 ranks=2 channels=8 type=float32 count=16777216 check=ok avg_ms=3.4532 min_ms=3.3722 algbw=19.434 busbw=19.434
+BENCH impl=nccl-match algo=0 ranks=2 channels=8 type=float32 count=33554432 check=ok avg_ms=6.8140 min_ms=6.7410 algbw=19.697 busbw=19.697
+BENCH PASS
+### ring: ./scripts/penny_run.sh ./build-nccl/penny_bench --sizes 1,16,256,4096,65536,262144,1048576,4194304,6553600,16777216,33554432 --channels 16
+BENCH impl=penny algo=0 ranks=2 channels=16 type=float32 count=1 check=ok avg_ms=0.0416 min_ms=0.0381 algbw=0.000 busbw=0.000
+BENCH impl=penny algo=0 ranks=2 channels=16 type=float32 count=16 check=ok avg_ms=0.0750 min_ms=0.0678 algbw=0.001 busbw=0.001
+BENCH impl=penny algo=0 ranks=2 channels=16 type=float32 count=256 check=ok avg_ms=0.0783 min_ms=0.0682 algbw=0.013 busbw=0.013
+BENCH impl=penny algo=0 ranks=2 channels=16 type=float32 count=4096 check=ok avg_ms=0.0914 min_ms=0.0835 algbw=0.179 busbw=0.179
+BENCH impl=penny algo=0 ranks=2 channels=16 type=float32 count=65536 check=ok avg_ms=0.1228 min_ms=0.0985 algbw=2.135 busbw=2.135
+BENCH impl=penny algo=0 ranks=2 channels=16 type=float32 count=262144 check=ok avg_ms=0.1844 min_ms=0.1684 algbw=5.686 busbw=5.686
+BENCH impl=penny algo=0 ranks=2 channels=16 type=float32 count=1048576 check=ok avg_ms=0.3879 min_ms=0.3538 algbw=10.814 busbw=10.814
+BENCH impl=penny algo=0 ranks=2 channels=16 type=float32 count=4194304 check=ok avg_ms=1.1101 min_ms=1.0867 algbw=15.114 busbw=15.114
+BENCH impl=penny algo=0 ranks=2 channels=16 type=float32 count=6553600 check=ok avg_ms=1.7490 min_ms=1.7366 algbw=14.989 busbw=14.989
+BENCH impl=penny algo=0 ranks=2 channels=16 type=float32 count=16777216 check=ok avg_ms=4.3273 min_ms=4.3052 algbw=15.508 busbw=15.508
+BENCH impl=penny algo=0 ranks=2 channels=16 type=float32 count=33554432 check=ok avg_ms=8.6749 min_ms=8.5762 algbw=15.472 busbw=15.472
+BENCH PASS
+### algo1: ./scripts/penny_run.sh ./build-nccl/penny_bench --sizes 1,16,256,4096,65536,262144,1048576,4194304,6553600,16777216,33554432 --channels 16 --algo 1
+BENCH impl=penny algo=1 ranks=2 channels=16 type=float32 count=1 check=ok avg_ms=0.0505 min_ms=0.0424 algbw=0.000 busbw=0.000
+BENCH impl=penny algo=1 ranks=2 channels=16 type=float32 count=16 check=ok avg_ms=0.1596 min_ms=0.1565 algbw=0.000 busbw=0.000
+BENCH impl=penny algo=1 ranks=2 channels=16 type=float32 count=256 check=ok avg_ms=0.1629 min_ms=0.1544 algbw=0.006 busbw=0.006
+BENCH impl=penny algo=1 ranks=2 channels=16 type=float32 count=4096 check=ok avg_ms=0.1777 min_ms=0.1688 algbw=0.092 busbw=0.092
+BENCH impl=penny algo=1 ranks=2 channels=16 type=float32 count=65536 check=ok avg_ms=0.1980 min_ms=0.1688 algbw=1.324 busbw=1.324
+BENCH impl=penny algo=1 ranks=2 channels=16 type=float32 count=262144 check=ok avg_ms=0.2386 min_ms=0.2301 algbw=4.395 busbw=4.395
+BENCH impl=penny algo=1 ranks=2 channels=16 type=float32 count=1048576 check=ok avg_ms=0.5178 min_ms=0.4922 algbw=8.101 busbw=8.101
+BENCH impl=penny algo=1 ranks=2 channels=16 type=float32 count=4194304 check=ok avg_ms=1.5382 min_ms=1.5095 algbw=10.907 busbw=10.907
+BENCH impl=penny algo=1 ranks=2 channels=16 type=float32 count=6553600 check=ok avg_ms=2.2852 min_ms=2.2589 algbw=11.471 busbw=11.471
+BENCH impl=penny algo=1 ranks=2 channels=16 type=float32 count=16777216 check=ok avg_ms=5.3939 min_ms=5.2770 algbw=12.442 busbw=12.442
+BENCH impl=penny algo=1 ranks=2 channels=16 type=float32 count=33554432 check=ok avg_ms=10.2489 min_ms=10.0601 algbw=13.096 busbw=13.096
+BENCH PASS
+### ncclm: ./scripts/penny_run.sh ./build-nccl/penny_bench --sizes 1,16,256,4096,65536,262144,1048576,4194304,6553600,16777216,33554432 --channels 16 --impl nccl --nccl match
+BENCH impl=nccl-match algo=0 ranks=2 channels=16 type=float32 count=1 check=ok avg_ms=0.0450 min_ms=0.0359 algbw=0.000 busbw=0.000
+BENCH impl=nccl-match algo=0 ranks=2 channels=16 type=float32 count=16 check=ok avg_ms=0.0434 min_ms=0.0396 algbw=0.001 busbw=0.001
+BENCH impl=nccl-match algo=0 ranks=2 channels=16 type=float32 count=256 check=ok avg_ms=0.0442 min_ms=0.0373 algbw=0.023 busbw=0.023
+BENCH impl=nccl-match algo=0 ranks=2 channels=16 type=float32 count=4096 check=ok avg_ms=0.0452 min_ms=0.0402 algbw=0.363 busbw=0.363
+BENCH impl=nccl-match algo=0 ranks=2 channels=16 type=float32 count=65536 check=ok avg_ms=0.0769 min_ms=0.0703 algbw=3.411 busbw=3.411
+BENCH impl=nccl-match algo=0 ranks=2 channels=16 type=float32 count=262144 check=ok avg_ms=0.1092 min_ms=0.1044 algbw=9.599 busbw=9.599
+BENCH impl=nccl-match algo=0 ranks=2 channels=16 type=float32 count=1048576 check=ok avg_ms=0.2835 min_ms=0.2664 algbw=14.792 busbw=14.792
+BENCH impl=nccl-match algo=0 ranks=2 channels=16 type=float32 count=4194304 check=ok avg_ms=0.9390 min_ms=0.9195 algbw=17.867 busbw=17.867
+BENCH impl=nccl-match algo=0 ranks=2 channels=16 type=float32 count=6553600 check=ok avg_ms=1.4170 min_ms=1.4078 algbw=18.499 busbw=18.499
+BENCH impl=nccl-match algo=0 ranks=2 channels=16 type=float32 count=16777216 check=ok avg_ms=3.5327 min_ms=3.4983 algbw=18.996 busbw=18.996
+BENCH impl=nccl-match algo=0 ranks=2 channels=16 type=float32 count=33554432 check=ok avg_ms=6.9734 min_ms=6.9222 algbw=19.247 busbw=19.247
+BENCH PASS
+### mpi: ./scripts/penny_run.sh ./build-nccl/penny_bench --sizes 1,16,256,4096,65536,262144,1048576,4194304,6553600,16777216,33554432 --impl mpi
+BENCH impl=mpi-host algo=0 ranks=2 channels=2 type=float32 count=1 check=ok avg_ms=0.0320 min_ms=0.0287 algbw=0.000 busbw=0.000
+BENCH impl=mpi-host algo=0 ranks=2 channels=2 type=float32 count=16 check=ok avg_ms=0.0320 min_ms=0.0286 algbw=0.002 busbw=0.002
+BENCH impl=mpi-host algo=0 ranks=2 channels=2 type=float32 count=256 check=ok avg_ms=0.0321 min_ms=0.0286 algbw=0.032 busbw=0.032
+BENCH impl=mpi-host algo=0 ranks=2 channels=2 type=float32 count=4096 check=ok avg_ms=0.0354 min_ms=0.0341 algbw=0.463 busbw=0.463
+BENCH impl=mpi-host algo=0 ranks=2 channels=2 type=float32 count=65536 check=ok avg_ms=0.1232 min_ms=0.1131 algbw=2.127 busbw=2.127
+BENCH impl=mpi-host algo=0 ranks=2 channels=2 type=float32 count=262144 check=ok avg_ms=0.3095 min_ms=0.2932 algbw=3.388 busbw=3.388
+BENCH impl=mpi-host algo=0 ranks=2 channels=2 type=float32 count=1048576 check=ok avg_ms=1.0458 min_ms=0.9386 algbw=4.011 busbw=4.011
+BENCH impl=mpi-host algo=0 ranks=2 channels=2 type=float32 count=4194304 check=ok avg_ms=4.3296 min_ms=4.2200 algbw=3.875 busbw=3.875
+BENCH impl=mpi-host algo=0 ranks=2 channels=2 type=float32 count=6553600 check=ok avg_ms=6.2473 min_ms=6.1885 algbw=4.196 busbw=4.196
+BENCH impl=mpi-host algo=0 ranks=2 channels=2 type=float32 count=16777216 check=ok avg_ms=16.1568 min_ms=15.9919 algbw=4.154 busbw=4.154
+BENCH impl=mpi-host algo=0 ranks=2 channels=2 type=float32 count=33554432 check=ok avg_ms=32.3014 min_ms=31.9151 algbw=4.155 busbw=4.155
+BENCH PASS
+### nccl: ./scripts/penny_run.sh ./build-nccl/penny_bench --sizes 1,16,256,4096,65536,262144,1048576,4194304,6553600,16777216,33554432 --impl nccl
+BENCH impl=nccl-tuned algo=0 ranks=2 channels=2 type=float32 count=1 check=ok avg_ms=0.0310 min_ms=0.0234 algbw=0.000 busbw=0.000
+BENCH impl=nccl-tuned algo=0 ranks=2 channels=2 type=float32 count=16 check=ok avg_ms=0.0286 min_ms=0.0238 algbw=0.002 busbw=0.002
+BENCH impl=nccl-tuned algo=0 ranks=2 channels=2 type=float32 count=256 check=ok avg_ms=0.0308 min_ms=0.0237 algbw=0.033 busbw=0.033
+BENCH impl=nccl-tuned algo=0 ranks=2 channels=2 type=float32 count=4096 check=ok avg_ms=0.0300 min_ms=0.0287 algbw=0.547 busbw=0.547
+BENCH impl=nccl-tuned algo=0 ranks=2 channels=2 type=float32 count=65536 check=ok avg_ms=0.0740 min_ms=0.0532 algbw=3.542 busbw=3.542
+BENCH impl=nccl-tuned algo=0 ranks=2 channels=2 type=float32 count=262144 check=ok avg_ms=0.1050 min_ms=0.0977 algbw=9.982 busbw=9.982
+BENCH impl=nccl-tuned algo=0 ranks=2 channels=2 type=float32 count=1048576 check=ok avg_ms=0.2673 min_ms=0.2482 algbw=15.694 busbw=15.694
+BENCH impl=nccl-tuned algo=0 ranks=2 channels=2 type=float32 count=4194304 check=ok avg_ms=0.9368 min_ms=0.8883 algbw=17.909 busbw=17.909
+BENCH impl=nccl-tuned algo=0 ranks=2 channels=2 type=float32 count=6553600 check=ok avg_ms=1.4111 min_ms=1.3909 algbw=18.577 busbw=18.577
+BENCH impl=nccl-tuned algo=0 ranks=2 channels=2 type=float32 count=16777216 check=ok avg_ms=3.5555 min_ms=3.4749 algbw=18.874 busbw=18.874
+BENCH impl=nccl-tuned algo=0 ranks=2 channels=2 type=float32 count=33554432 check=ok avg_ms=7.0049 min_ms=6.9140 algbw=19.160 busbw=19.160
+BENCH PASS
